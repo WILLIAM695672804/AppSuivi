@@ -184,9 +184,9 @@ etat() {
         # « curl -f » tenait le 401 pour un échec, et l'état affichait « pas
         # encore de réponse » alors que le certificat était obtenu et que le
         # mot de passe était demandé. Le code se juge, il ne se subit pas.
-        local code
+        local code   # « 000 » si curl n'a obtenu aucune réponse
         code=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' \
-                    "https://$domaine/api/etat" 2>/dev/null || echo 000)
+                    "https://$domaine/api/etat" 2>/dev/null || true)
         case "$code" in
             200) vert  "  HTTPS $code — certificat obtenu, application joignable" ;;
             401) vert  "  HTTPS $code — certificat obtenu, le mot de passe est demandé" ;;
