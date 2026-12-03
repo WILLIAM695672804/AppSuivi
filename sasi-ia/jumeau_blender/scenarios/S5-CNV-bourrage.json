@@ -1,0 +1,40 @@
+{
+  "id": "S5-CNV-bourrage",
+  "titre": "Bourrage de bouteilles sur le convoyeur de conditionnement",
+  "resume": "Une bouteille brisée bloque le convoyeur Z5-CNV-01 en sortie d'étiqueteuse : le moteur force contre l'obstacle et chauffe très vite, sans que la ligne soit arrêtée.",
+  "zone": 5,
+  "debut": "2026-09-21T07:30:00Z",
+  "duree_min": 90,
+  "facteur": 15,
+  "graine": 105,
+  "pannes": [
+    {
+      "id_panne": "P-S5-01",
+      "equipement": "Z5-CNV-01",
+      "type": "montee_brutale",
+      "debut_min": 30,
+      "duree_min": 30,
+      "intensite": 1.8,
+      "description": "Moteur en surcouple contre un bourrage : +1,8 °C par minute"
+    }
+  ],
+  "animations": [
+    {"type": "bourrage", "objet": "Z5-CNV-01", "debut_min": 30, "fin_min": 60},
+    {"type": "vibration", "objet": "Z5-CNV-01", "debut_min": 30, "fin_min": 60, "amplitude_mm": 6}
+  ],
+  "solution": {
+    "niveau_attendu": "urgence",
+    "detection_max_min": 15,
+    "cause": "Blocage mécanique (bourrage de bouteilles) sur le convoyeur Z5-CNV-01 : moteur en surcouple, protection thermique non déclenchée.",
+    "actions": [
+      "Arrêter la ligne 1 et consigner le convoyeur.",
+      "Dégager le bourrage avec des gants anti-coupure ; retirer les débris de verre.",
+      "Contrôler le moteur, le réducteur et le limiteur de couple ; vérifier le réglage du relais thermique.",
+      "Rechercher la cause en amont : guides mal réglés, bouteille défectueuse à l'étiqueteuse."
+    ],
+    "fausses_pistes": [
+      "Cadence élevée de la ligne : la charge varie lentement, pas de 2 °C par minute.",
+      "Panne de l'étiqueteuse voisine Z5-ETQ-01 : sa température reste normale."
+    ]
+  }
+}

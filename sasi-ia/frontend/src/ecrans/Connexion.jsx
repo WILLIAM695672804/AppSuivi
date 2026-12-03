@@ -4,10 +4,137 @@ import { ROLES } from '../services/session.js';
 import { Button, Field, Select, TextInput } from '../systeme.js';
 
 /**
- * Écran de connexion. Tant que le serveur ne gère pas les comptes, le rôle est
- * choisi ici : il détermine les actions visibles dans toute l'application.
+ * Écran de connexion.
+ *
+ * Avec le serveur : identifiant et phrase de passe, vérifiés par lui.
+ * En démonstration : nom et rôle choisis dans une liste, sans vérification.
  */
-export default function Connexion({ surConnexion }) {
+export default function Connexion({
+  surConnexion, surCode, mode = 'exemple', information = null,
+}) {
+  return mode === 'serveur'
+    ? <ConnexionServeur surConnexion={surConnexion} surCode={surCode}
+      information={information} />
+    : <ConnexionDemonstration surConnexion={surConnexion} />;
+}
+
+function Cadre({ children, surValidation }) {
+  return (
+    <div className="connexion">
+      <form className="panneau connexion-panneau" onSubmit={surValidation}>
+        <div className="menu-titre">
+          <span className="menu-marque" aria-hidden="true">◈</span>
+          <span>SASI</span>
+        </div>
+        <h1>Surveillance thermique</h1>
+        {children}
+      </form>
+    </div>
+  );
+}
+
+function ConnexionServeur({ surConnexion, surCode, information }) {
+  const [identifiant, setIdentifiant] = useState('');
+  const [phrase, setPhrase] = useState('');
+  const [erreur, setErreur] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+  // Compte privilégié : après la phrase, le code de l'application d'authentification.
+  const [defi, setDefi] = useState(null);
+
+  const valider = async (evenement) => {
+    evenement.preventDefault();
+    if (!identifiant.trim() || !phrase) {
+      setErreur('Indiquez votre identifiant et votre phrase de passe.');
+      return;
+    }
+    setEnvoi(true);
+    try {
+      const resultat = await surConnexion(identifiant.trim().toLowerCase(), phrase);
+      if (resultat?.etape === 'code') setDefi(resultat);
+    } catch (souci) {
+      setErreur(souci.message || String(souci));
+    } finally {
+      setPhrase('');
+      setEnvoi(false);
+    }
+  };
+
+  if (defi) {
+    return (
+      <SecondFacteur defi={defi} surCode={surCode}
+        surAbandon={() => { setDefi(null); setErreur(null); }} />
+    );
+  }
+
+  return (
+    <Cadre surValidation={valider}>
+      <p className="note">
+        Chaque action est enregistrée au nom du compte connecté, dans un journal inaltérable.
+      </p>
+      {information?.premier_compte_a_creer && (
+        <p className="note" role="status">{information.detail}</p>
+      )}
+      <Field label="Identifiant" required>
+        <TextInput value={identifiant} autoFocus autoComplete="username"
+          onChange={(e) => { setIdentifiant(e.target.value); setErreur(null); }} />
+      </Field>
+      <Field label="Phrase de passe" required error={erreur || undefined}>
+        <TextInput type="password" value={phrase} autoComplete="current-password"
+          onChange={(e) => { setPhrase(e.target.value); setErreur(null); }} />
+      </Field>
+      <Button type="submit" variant="primary" size="lg" disabled={envoi}>
+        {envoi ? 'Vérification…' : 'Se connecter'}
+      </Button>
+    </Cadre>
+  );
+}
+
+function SecondFacteur({ defi, surCode, surAbandon }) {
+  const [code, setCode] = useState('');
+  const [erreur, setErreur] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+
+  const valider = async (evenement) => {
+    evenement.preventDefault();
+    if (!code.trim()) {
+      setErreur(defi.urgence ? 'Saisissez un code de secours.' : 'Saisissez le code à 6 chiffres.');
+      return;
+    }
+    setEnvoi(true);
+    try {
+      await surCode(defi.defi, code.trim());
+    } catch (souci) {
+      setErreur(souci.message || String(souci));
+      setCode('');
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
+  return (
+    <Cadre surValidation={valider}>
+      <p className="note">
+        {defi.urgence
+          ? 'Compte d’urgence : saisissez un code de secours de l’enveloppe scellée. '
+            + 'Les super-administrateurs sont prévenus de cette connexion.'
+          : 'Double authentification : saisissez le code à 6 chiffres affiché par votre '
+            + 'application d’authentification. Téléphone perdu : un code de secours convient.'}
+      </p>
+      <Field label={defi.urgence ? 'Code de secours' : 'Code'} required
+        error={erreur || undefined}>
+        <TextInput value={code} autoFocus autoComplete="one-time-code"
+          inputMode={defi.urgence ? 'text' : 'numeric'}
+          onChange={(e) => { setCode(e.target.value); setErreur(null); }} />
+      </Field>
+      <Button type="submit" variant="primary" size="lg" disabled={envoi}>
+        {envoi ? 'Vérification…' : 'Valider'}
+      </Button>
+      <Button variant="quiet" onClick={surAbandon}>Recommencer</Button>
+    </Cadre>
+  );
+}
+
+function ConnexionDemonstration({ surConnexion }) {
   const [nom, setNom] = useState('');
   const [role, setRole] = useState('securite');
   const [erreur, setErreur] = useState(null);
@@ -22,33 +149,23 @@ export default function Connexion({ surConnexion }) {
   };
 
   return (
-    <div className="connexion">
-      <form className="panneau connexion-panneau" onSubmit={valider}>
-        <div className="menu-titre">
-          <span className="menu-marque" aria-hidden="true">◈</span>
-          <span>SASI</span>
-        </div>
-        <h1>Surveillance thermique</h1>
-        <p className="note">
-          Chaque alerte prise en charge est enregistrée au nom de la personne connectée.
-        </p>
-
-        <Field label="Votre nom" required error={erreur || undefined}>
-          <TextInput value={nom} autoFocus onChange={(e) => { setNom(e.target.value);
-            setErreur(null); }} />
-        </Field>
-
-        <Field label="Votre rôle" required
-          hint="Il détermine les actions qui vous sont proposées.">
-          <Select value={role} onChange={(e) => setRole(e.target.value)}>
-            {Object.entries(ROLES).map(([clef, valeur]) => (
-              <option key={clef} value={clef}>{valeur.libelle}</option>
-            ))}
-          </Select>
-        </Field>
-
-        <Button type="submit" variant="primary" size="lg">Entrer</Button>
-      </form>
-    </div>
+    <Cadre surValidation={valider}>
+      <p className="note">
+        Démonstration sans serveur : le rôle se choisit ici, rien n’est vérifié.
+      </p>
+      <Field label="Votre nom" required error={erreur || undefined}>
+        <TextInput value={nom} autoFocus onChange={(e) => { setNom(e.target.value);
+          setErreur(null); }} />
+      </Field>
+      <Field label="Votre rôle" required
+        hint="Il détermine les actions qui vous sont proposées.">
+        <Select value={role} onChange={(e) => setRole(e.target.value)}>
+          {Object.entries(ROLES).filter(([clef]) => clef !== 'superadmin').map(([clef, valeur]) => (
+            <option key={clef} value={clef}>{valeur.libelle}</option>
+          ))}
+        </Select>
+      </Field>
+      <Button type="submit" variant="primary" size="lg">Entrer</Button>
+    </Cadre>
   );
 }

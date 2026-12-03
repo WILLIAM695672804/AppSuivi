@@ -1,0 +1,94 @@
+[
+ {
+  "id": "onglet-sfpp",
+  "type": "tab",
+  "label": "SFPP — risque",
+  "info": "Reçoit les prédictions SFPP et relaie les risques élevés (exemple : vers une GMAO ou une sirène)."
+ },
+ {
+  "id": "courtier",
+  "type": "mqtt-broker",
+  "name": "Mosquitto SASI",
+  "broker": "mosquitto",
+  "port": "1883",
+  "clientid": "sasi-nodered",
+  "protocolVersion": "4",
+  "keepalive": "60",
+  "cleansession": true
+ },
+ {
+  "id": "entree-risque",
+  "type": "mqtt in",
+  "z": "onglet-sfpp",
+  "name": "Prédictions SFPP",
+  "topic": "sasi/+/+/risque",
+  "qos": "1",
+  "datatype": "json",
+  "broker": "courtier",
+  "x": 150,
+  "y": 100,
+  "wires": [
+   [
+    "filtre-risque"
+   ]
+  ]
+ },
+ {
+  "id": "filtre-risque",
+  "type": "switch",
+  "z": "onglet-sfpp",
+  "name": "P30 au-dessus du seuil",
+  "property": "payload.p30",
+  "propertyType": "msg",
+  "rules": [
+   {
+    "t": "jsonata_exp",
+    "v": "payload.p30 >= payload.seuils.p30",
+    "vt": "jsonata"
+   }
+  ],
+  "checkall": "true",
+  "outputs": 1,
+  "x": 380,
+  "y": 100,
+  "wires": [
+   [
+    "message-risque"
+   ]
+  ]
+ },
+ {
+  "id": "message-risque",
+  "type": "change",
+  "z": "onglet-sfpp",
+  "name": "Texte de l'alerte",
+  "rules": [
+   {
+    "t": "set",
+    "p": "payload",
+    "pt": "msg",
+    "to": "payload.equipement & \" : risque de départ de feu \" & $round(payload.p30 * 100) & \" % à 30 min — \" & payload.action",
+    "tot": "jsonata"
+   }
+  ],
+  "x": 620,
+  "y": 100,
+  "wires": [
+   [
+    "journal-risque"
+   ]
+  ]
+ },
+ {
+  "id": "journal-risque",
+  "type": "debug",
+  "z": "onglet-sfpp",
+  "name": "Journal (à remplacer par la sortie voulue)",
+  "active": true,
+  "tosidebar": true,
+  "complete": "payload",
+  "x": 900,
+  "y": 100,
+  "wires": []
+ }
+]

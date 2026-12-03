@@ -281,3 +281,75 @@ DO $$ BEGIN
             ' FROM mesure'
             ' GROUP BY minute, equipement';
 END $$;
+
+-- ================================================================ SFPP (multigrandeurs)
+-- Capteurs déclarés par équipement : un par grandeur mesurée (niveau 1).
+CREATE TABLE IF NOT EXISTS capteur (
+    id            TEXT PRIMARY KEY,
+    equipement    TEXT NOT NULL REFERENCES equipement(id),
+    grandeur      TEXT NOT NULL,
+    unite         TEXT NOT NULL,
+    type          TEXT,                    -- pt100, camera_thermique, accelerometre…
+    protocole     TEXT,                    -- mqtt, modbus_tcp, modbus_rtu, opcua, adam
+    adresse       TEXT,
+    frequence_hz  REAL
+);
+
+-- Mesures de toutes les grandeurs, en format long : une ligne par valeur.
+CREATE TABLE IF NOT EXISTS mesure_grandeur (
+    horodatage    TIMESTAMPTZ NOT NULL,
+    equipement    TEXT NOT NULL,
+    grandeur      TEXT NOT NULL,
+    valeur        DOUBLE PRECISION NOT NULL,
+    source        TEXT NOT NULL DEFAULT 'capteur',   -- capteur, jumeau, simulink
+    id_message    TEXT
+);
+DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'timescaledb') THEN
+        PERFORM create_hypertable('mesure_grandeur', 'horodatage', if_not_exists => TRUE);
+    END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS mesure_grandeur_temps
+    ON mesure_grandeur (equipement, grandeur, horodatage DESC);
+
+-- Étiquettes C0–C4 posées sur une période (jumeau, opérateur, inspection).
+CREATE TABLE IF NOT EXISTS etiquette (
+    id            BIGSERIAL PRIMARY KEY,
+    equipement    TEXT NOT NULL REFERENCES equipement(id),
+    debut         TIMESTAMPTZ NOT NULL,
+    fin           TIMESTAMPTZ NOT NULL,
+    classe        TEXT NOT NULL CHECK (classe IN ('C0', 'C1', 'C2', 'C3', 'C4')),
+    scenario      TEXT,
+    origine       TEXT NOT NULL,           -- jumeau, operateur, inspection, laboratoire
+    alerte        TEXT,
+    par           TEXT,
+    commentaire   TEXT,
+    cree_le       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (fin >= debut)
+);
+CREATE INDEX IF NOT EXISTS etiquette_equipement ON etiquette (equipement, debut);
+
+-- Sorties du moteur prédictif (niveau 5).
+CREATE TABLE IF NOT EXISTS prediction_risque (
+    horodatage      TIMESTAMPTZ NOT NULL,
+    equipement      TEXT NOT NULL,
+    score_anomalie  REAL,
+    classe          TEXT,
+    proba_classe    REAL,
+    derive          REAL,
+    risque          REAL,
+    p5              REAL,
+    p15             REAL,
+    p30             REAL,
+    incertitude     REAL,
+    scenario        TEXT,
+    confiance       TEXT,
+    action          TEXT,
+    version_modele  TEXT
+);
+DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'timescaledb') THEN
+        PERFORM create_hypertable('prediction_risque', 'horodatage', if_not_exists => TRUE);
+    END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS prediction_risque_temps ON prediction_risque (equipement, horodatage DESC);

@@ -1,0 +1,50 @@
+{
+  "id": "S6-NEP-marche-a-sec",
+  "titre": "Vidange intempestive de la cuve NEP : résistance et pompe à sec",
+  "resume": "Pendant le nettoyage de 22 h, la vanne de vidange de la cuve NEP reste ouverte : la cuve se vide, la résistance Z6-RES-01 chauffe dans le vide et la pompe Z6-PCI-01 tourne à sec.",
+  "zone": 6,
+  "debut": "2026-09-21T21:40:00Z",
+  "duree_min": 70,
+  "facteur": 10,
+  "graine": 106,
+  "pannes": [
+    {
+      "id_panne": "P-S6-01",
+      "equipement": "Z6-RES-01",
+      "type": "chauffe_a_vide",
+      "debut_min": 40,
+      "duree_min": 12,
+      "intensite": 6,
+      "description": "Résistance dénoyée : plus aucun liquide pour évacuer la chaleur"
+    },
+    {
+      "id_panne": "P-S6-02",
+      "equipement": "Z6-PCI-01",
+      "type": "defaut_refroidissement",
+      "debut_min": 40,
+      "duree_min": 20,
+      "intensite": 45,
+      "description": "Pompe à sec : la garniture mécanique n'est plus refroidie par le liquide"
+    }
+  ],
+  "animations": [
+    {"type": "niveau", "objet": "Z6-CUV-01", "debut_min": 30, "fin_min": 40, "de_pct": 85, "a_pct": 3},
+    {"type": "vapeur", "objet": "Z6-RES-01", "debut_min": 42, "fin_min": 52, "debit": 0.6},
+    {"type": "fumee", "objet": "Z6-RES-01", "debut_min": 48, "fin_min": 60, "debit": 0.8}
+  ],
+  "solution": {
+    "niveau_attendu": "urgence",
+    "detection_max_min": 5,
+    "cause": "Cuve de nettoyage vidée (vanne de vidange restée ouverte) : la résistance Z6-RES-01 chauffe à vide et la pompe Z6-PCI-01 tourne à sec.",
+    "actions": [
+      "Couper immédiatement l'alimentation de la résistance (risque d'incendie et de rupture de gaine).",
+      "Arrêter la pompe de circulation pour préserver la garniture mécanique.",
+      "Fermer la vanne de vidange ; ne pas remplir tant que la résistance n'est pas refroidie (choc thermique).",
+      "Vérifier l'interverrouillage niveau bas (Z6-PCI-01-NIV) : il aurait dû couper résistance et pompe."
+    ],
+    "fausses_pistes": [
+      "Chauffe normale du nettoyage de 22 h : elle reste sous 150 °C et la cuve monte avec elle.",
+      "Deux alertes simultanées ne sont pas deux pannes : une seule cause, la cuve vide."
+    ]
+  }
+}

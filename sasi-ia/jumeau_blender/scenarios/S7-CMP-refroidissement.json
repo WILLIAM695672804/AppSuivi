@@ -1,0 +1,39 @@
+{
+  "id": "S7-CMP-refroidissement",
+  "titre": "Encrassement du refroidisseur du compresseur de CO2",
+  "resume": "Le refroidisseur intermédiaire du compresseur Z7-CMP-01 s'encrasse et son ventilateur faiblit : la température de refoulement dérive lentement pendant la nuit.",
+  "zone": 7,
+  "debut": "2026-09-22T00:00:00Z",
+  "duree_min": 480,
+  "facteur": 90,
+  "graine": 107,
+  "pannes": [
+    {
+      "id_panne": "P-S7-01",
+      "equipement": "Z7-CMP-01",
+      "type": "derive_lente",
+      "debut_min": 30,
+      "duree_min": 420,
+      "intensite": 12,
+      "description": "Refroidisseur encrassé : +12 °C par heure au refoulement"
+    }
+  ],
+  "animations": [
+    {"type": "vibration", "objet": "Z7-CMP-01", "debut_min": 300, "fin_min": 450, "amplitude_mm": 2}
+  ],
+  "solution": {
+    "niveau_attendu": "urgence",
+    "detection_max_min": 300,
+    "cause": "Perte d'efficacité du refroidissement du compresseur Z7-CMP-01 (refroidisseur encrassé, ventilateur défaillant).",
+    "actions": [
+      "Réduire la charge du compresseur ou basculer sur le stockage CO2 (réservoirs cryogéniques).",
+      "Nettoyer le refroidisseur et contrôler le ventilateur (courroie, moteur, sens de rotation).",
+      "Contrôler le niveau et la qualité de l'huile : une huile surchauffée se dégrade.",
+      "Vérifier le capteur Z7-CO2-01 : un compresseur surchauffé peut fuir aux garnitures."
+    ],
+    "fausses_pistes": [
+      "Hausse d'ambiance : il fait plus frais la nuit, la dérive va à contre-courant de l'ambiance.",
+      "Hausse de charge : la charge du compresseur est constante en service continu."
+    ]
+  }
+}

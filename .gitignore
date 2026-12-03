@@ -31,3 +31,27 @@ sasi-ia/.env
 .env
 sasi-ia/.env.precedent
 .env.precedent
+
+# Comptes et empreintes des phrases de passe : jamais dans Git
+sasi-ia/comptes/
+
+# Preuves : captures thermiques (conservation bornée) et rapports d'incident figés
+sasi-ia/preuves/
+
+# Poids du moteur SFPP : reproductibles par « lancer_sfpp.py » (11 Mo par version)
+sasi-ia/modeles/*_sfpp/*.pkl
+
+# Documents du client et de gestion (cahiers, accords, rapports, présentations) :
+# le dépôt est public, ils restent sur le poste.
+/*.pdf
+/*.docx
+/*.xlsx
+/*.pptx
+/*.webp
+/Message - *.txt
+/Invite Claude Design*.md
+
+# Jumeau Blender : sauvegardes automatiques, images et rapport, lourds et régénérables
+*.blend1
+sasi-ia/jumeau_blender/images_vitrine/
+sasi-ia/jumeau_blender/rapport/

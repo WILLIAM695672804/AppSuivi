@@ -11,12 +11,15 @@ C'est la version « en service » de ce que fait lancer_site.py sur des fichiers
 import json
 import os
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ia import explication
+from ia import causes, emissivite, explication
 from ia import risque as module_risque
+from ia import seuils as module_seuils
+from ia.derive import SuiviDerive
+from ia.questions import SuiviAmbiguite
 from ia.detection import DetecteurEquipement
 from ia.site import Site
 
@@ -31,23 +34,38 @@ SUJET_MODELE = "sasi/{site}/modele"
 SUJET_NIVEAUX = "sasi/{site}/interne/niveaux"
 # Chaque mesure jugée, pour les courbes de l'interface quand la base est absente.
 SUJET_JUGEMENTS = "sasi/{site}/interne/jugements"
+# Dérive du modèle : une alerte technique, pas une alerte incendie (I-04).
+SUJET_TECHNIQUE = "sasi/{site}/interne/alertes_techniques"
 
 MINUTES_PLAFOND = 180
 MINUTES_TRANSITOIRE = 45
+# Fenêtre de « charge_moy_30min », la même qu'à l'entraînement (ia/chaine.py).
+FENETRE_CHARGE_S = 30 * 60
 
 
 class ServiceIA:
     """Tient l'état de chaque équipement et juge chaque mesure à son arrivée."""
 
-    def __init__(self, site, modeles=None, calibrages=None, publier=None, depot=None):
+    def __init__(self, site, modeles=None, calibrages=None, publier=None, depot=None,
+                 seuils=None, registre_retours=None, registre_questions=None):
         self.site = site
         self.modeles = modeles or {}
         self.calibrages = calibrages or {}
+        self.seuils = seuils or {}
         self.publier = publier or (lambda sujet, message: None)
         self.depot = depot
+        self.registre_retours = registre_retours
+        self.registre_questions = registre_questions
+        self.suivis_ambiguite = {}             # equipement -> SuiviAmbiguite (I-05)
+        self.suivis_derive = {}                # equipement -> SuiviDerive
+        # écart récent, une valeur par minute sur 12 h : la forme de la montée,
+        # dont on tire la cause probable (I-02)
+        self.ecarts_recents = defaultdict(deque)
 
         self.detecteurs = {}
         self.contexte = defaultdict(dict)      # equipement -> {etat, charge_pct, depuis}
+        # equipement -> [(secondes, charge)] des 30 dernières minutes
+        self.historique_charge = defaultdict(deque)
         self.ambiance = {}                     # zone -> température
         self.dernieres_mesures = {}            # equipement -> (secondes, t_max)
 
@@ -57,8 +75,15 @@ class ServiceIA:
         Les détecteurs gardent leur historique : une alerte en cours le reste,
         et seul le jugement des mesures suivantes change.
         """
-        from ia.modeles_en_service import charger
+        from ia.modeles_en_service import charger, charger_seuils
         self.modeles, self.calibrages = charger(self.site)
+        self.seuils = charger_seuils(self.site)
+        # nouveaux seuils pour les détecteurs à venir ; ceux en cours gardent leur alerte
+        for equipement, detecteur in list(self.detecteurs.items()):
+            if detecteur.niveau == "normal":
+                del self.detecteurs[equipement]
+        # le nouveau modèle a sa propre référence d'écarts : on repart de zéro
+        self.suivis_derive = {}
         return len(self.modeles)
 
     # ---------- contexte ----------
@@ -72,8 +97,44 @@ class ServiceIA:
                 ancien["depuis"] = secondes
             ancien["etat"] = ligne.get("etat", "marche")
             ancien["charge_pct"] = ligne.get("charge_pct", 0.0)
+            self._retenir_charge(equipement, secondes, ancien["charge_pct"])
         for ligne in fiche.get("ambiance", []):
             self.ambiance[int(ligne["zone"])] = ligne.get("t_ambiante")
+
+    def _retenir_charge(self, equipement, secondes, charge):
+        if secondes is None or charge is None:
+            return
+        points = self.historique_charge[equipement]
+        if points and secondes < points[-1][0]:
+            points.clear()          # horloge revenue en arrière : autre journée, autre rejeu
+        points.append((secondes, float(charge)))
+        # On garde le dernier point antérieur à la fenêtre : il donne la charge
+        # en vigueur à son ouverture.
+        while len(points) >= 2 and points[1][0] <= secondes - FENETRE_CHARGE_S:
+            points.popleft()
+
+    def _charge_moyenne(self, equipement, secondes):
+        """Charge moyenne des 30 dernières minutes, pondérée par la durée.
+
+        À l'entraînement, `rolling("30min")` moyenne la charge reportée sur
+        chaque mesure (ia/chaine.py), soit une fonction en escalier échantillonnée
+        toutes les 10 s : la moyenne pondérée par la durée en est l'équivalent.
+        Faute d'historique, la fenêtre se réduit à ce qui est connu, comme au
+        début d'un lot d'entraînement. Renvoie None sans aucun contexte reçu.
+        """
+        points = [p for p in self.historique_charge.get(equipement, ()) if p[0] <= secondes]
+        if not points:
+            return None
+        debut = max(secondes - FENETRE_CHARGE_S, points[0][0])
+        if secondes <= debut:
+            return points[-1][1]
+        total = 0.0
+        for rang, (instant, charge) in enumerate(points):
+            fin = points[rang + 1][0] if rang + 1 < len(points) else secondes
+            duree = min(fin, secondes) - max(instant, debut)
+            if duree > 0:
+                total += charge * duree
+        return total / (secondes - debut)
 
     def _entrees(self, equipement, secondes):
         """Reconstitue les entrées du modèle pour cet équipement, à cet instant."""
@@ -82,6 +143,7 @@ class ServiceIA:
         depuis = contexte.get("depuis", secondes)
         minutes = min((secondes - depuis) / 60.0, MINUTES_PLAFOND)
         charge = contexte.get("charge_pct", 0.0)
+        moyenne = self._charge_moyenne(equipement, secondes)
         zone = self.site.zone(equipement)
         t_ambiante = self.ambiance.get(zone, 28.0)
         temps_montee = self.site.temps_montee_min(equipement)
@@ -97,7 +159,9 @@ class ServiceIA:
             "t_ambiante": t_ambiante,
             "minutes_depuis_demarrage": minutes if etat_marche else 0.0,
             "minutes_depuis_arret": 0.0 if etat_marche else minutes,
-            "charge_moy_30min": charge,          # affiné dès que l'historique est disponible
+            # Moyenne réelle, et non la charge instantanée : juste après un arrêt,
+            # le modèle a appris qu'une machine encore chaude venait de tourner.
+            "charge_moy_30min": charge if moyenne is None else moyenne,
             "heure": instant.hour,
             "jour_semaine": instant.weekday(),
             "plage_basse": basse,
@@ -117,7 +181,9 @@ class ServiceIA:
             self.detecteurs[equipement] = DetecteurEquipement(
                 equipement, criticite=self.site.criticite(equipement),
                 seuil_fixe_inspection=inspection, seuil_fixe_urgence=urgence,
-                temps_montee_min=self.site.temps_montee_min(equipement))
+                temps_montee_min=self.site.temps_montee_min(equipement),
+                facteur_seuils=module_seuils.facteur_de(self.seuils, self.site.zone(equipement)),
+                neta=self.site.norme_neta(equipement))
         return self.detecteurs[equipement]
 
     # ---------- traitement d'une mesure ----------
@@ -141,9 +207,20 @@ class ServiceIA:
             detecteur.biais = reglage["biais"]
             detecteur.dispersion = max(reglage["dispersion"], 0.2)
 
+        # Surface réfléchissante : correction d'émissivité, puis fiabilité (I-06).
+        t_mesuree, qualite = emissivite.corriger_mesure(
+            self.site.fiche(equipement), mesure["t_max"], entrees["t_ambiante"])
         mediane = self._mediane_jumeaux(equipement, secondes)
-        etat = detecteur.traiter(secondes, mesure["t_max"], t_attendue, mediane)
-        self.dernieres_mesures[equipement] = (secondes, mesure["t_max"])
+        mediane_ecarts = self._mediane_jumeaux(equipement, secondes, indice=2)
+        etat = detecteur.traiter(secondes, t_mesuree, t_attendue, mediane,
+                                 # charge inconnue : la règle des 40 % ne s'applique pas
+                                 charge_pct=self.contexte.get(equipement, {}).get("charge_pct"),
+                                 mesure_fiable=qualite["fiable"],
+                                 mediane_ecarts_jumeaux=mediane_ecarts)
+        self.dernieres_mesures[equipement] = (secondes, t_mesuree, t_mesuree - t_attendue)
+        self._suivre_derive(equipement, secondes, t_mesuree - t_attendue, etat)
+        self._retenir_ecart(equipement, secondes, t_mesuree - t_attendue - detecteur.biais)
+        self._questionner(equipement, etat, detecteur)
 
         if self.depot:
             try:
@@ -162,6 +239,10 @@ class ServiceIA:
                        "horodatage": mesure.get("horodatage"), "secondes": secondes,
                        "t_mesuree": etat["t_mesuree"], "t_attendue": etat["t_attendue"],
                        "score": etat["score"],
+                       "seuil_fixe": etat["niveau_seuil_fixe"],
+                       "neta": etat["neta"],
+                       "mesure_fiable": qualite["fiable"],
+                       "fiabilite": qualite["motif"],
                        # la prévision : où cela va, et pourquoi on le pense
                        "risque": etat["risque_pourcentage"],
                        "risque_horizon_min": etat["risque_horizon_min"],
@@ -183,14 +264,85 @@ class ServiceIA:
                 # l'ordre doit être celui du modèle, pas celui du dictionnaire
                 contributions=contributions, entrees=getattr(modele, "entrees", None),
                 action_specifique=self.site.action_specifique(equipement)))
+            if etat["niveau"] != "normal":
+                message.update(self._cause_probable(equipement))
             self.publier(SUJET_NIVEAUX.format(site=self.site.identifiant),
                          json.dumps(message))
         return etat
 
-    def _mediane_jumeaux(self, equipement, secondes):
-        """Température médiane des équipements identiques, si elle est récente."""
+    def _questionner(self, equipement, etat, detecteur):
+        """Chauffe retombée sans alerte : peut-être une question pour l'équipe (I-05)."""
+        if self.registre_questions is None:
+            return None
+        suivi = self.suivis_ambiguite.setdefault(equipement, SuiviAmbiguite(equipement))
+        candidat = suivi.suivre(etat, detecteur.seuils_entree["surveillance"])
+        if candidat is None:
+            return None
+        candidat.update(nom=self.site.nom_equipement(equipement),
+                        criticite=self.site.criticite(equipement))
+        try:
+            return self.registre_questions.proposer(candidat)
+        except OSError as souci:
+            print(f"Question non posée : {souci}", flush=True)
+            return None
+
+    def _retenir_ecart(self, equipement, secondes, ecart):
+        file = self.ecarts_recents[equipement]
+        if not file or secondes - file[-1][0] >= 60:
+            file.append((secondes, ecart))
+        while file and secondes - file[0][0] > causes.FENETRE_MAX_S:
+            file.popleft()
+
+    def _cause_probable(self, equipement):
+        """Cause probable, tirée de la forme de la montée (I-02)."""
+        file = self.ecarts_recents.get(equipement)
+        if not file:
+            return {}
+        try:
+            resultat = causes.classer([t for t, _ in file], [e for _, e in file],
+                                      self.site.fiche(equipement),
+                                      self.site.temps_montee_min(equipement))
+        except (ValueError, ZeroDivisionError, OverflowError):
+            return {}
+        if not resultat:
+            return {}
+        return {"cause": resultat["libelle"], "cause_type": resultat["type"],
+                "cause_probabilite": resultat["probabilite"],
+                "causes": resultat["causes"][:3], "action_cause": resultat["action"]}
+
+    def _suivre_derive(self, equipement, secondes, residu, etat):
+        """Dérive lente du modèle (I-04). Seules les périodes calmes l'alimentent :
+        une panne en cours n'est pas une dérive, c'est une alerte."""
+        if etat["niveau"] != "normal":
+            return None
+        suivi = self.suivis_derive.setdefault(equipement, SuiviDerive(equipement))
+        derive = suivi.ajouter(secondes, residu)
+        if not derive:
+            return None
+        nom = self.site.nom_equipement(equipement)
+        message = (f"Modèle à revoir pour {nom} : l'écart entre mesure et prédiction "
+                   f"augmente lentement (+{derive['ecart_moyen']} °C, test "
+                   f"{derive['test'].replace('_', '-')}). Encrassement, capteur déréglé ou "
+                   "changement de régime : faire vérifier avant tout réentraînement.")
+        self.publier(SUJET_TECHNIQUE.format(site=self.site.identifiant), json.dumps({
+            "type": "derive_modele", "equipement": equipement, "camera": None,
+            "horodatage": datetime.fromtimestamp(secondes, tz=timezone.utc).isoformat(),
+            "message": message, "derive": derive}))
+        if self.registre_retours is not None:
+            try:
+                self.registre_retours.ajouter_derive(
+                    equipement, derive["debut"], derive["detectee"], message)
+            except (ValueError, OSError) as souci:
+                print(f"Dérive non consignée : {souci}", flush=True)
+        return derive
+
+    def _mediane_jumeaux(self, equipement, secondes, indice=1):
+        """Médiane chez les équipements identiques, si elle est récente.
+
+        indice 1 : température mesurée ; indice 2 : écart à la température attendue.
+        """
         jumeaux = self.site.jumeaux(equipement)
-        valeurs = [self.dernieres_mesures[j][1] for j in jumeaux
+        valeurs = [self.dernieres_mesures[j][indice] for j in jumeaux
                    if j in self.dernieres_mesures
                    and secondes - self.dernieres_mesures[j][0] <= 60]
         if len(valeurs) < 2:
@@ -212,10 +364,12 @@ def _en_secondes(horodatage):
 # ---------------------------------------------------------------- exécution
 def principal():
     import messagerie
-    from ia.modeles_en_service import charger
+    from ia import retours
+    from ia.modeles_en_service import charger, charger_seuils
 
     site = Site.charger(os.environ.get("SASI_SITE", "brasserie"))
     modeles, calibrages = charger(site)
+    seuils = charger_seuils(site)
 
     depot = None
     if os.environ.get("SASI_BASE"):
@@ -223,7 +377,10 @@ def principal():
         depot = Depot(os.environ["SASI_BASE"])
 
     client = messagerie.client("sasi-ia")
-    service = ServiceIA(site, modeles, calibrages, depot=depot,
+    from ia.questions import RegistreQuestions
+    service = ServiceIA(site, modeles, calibrages, depot=depot, seuils=seuils,
+                        registre_retours=retours.Registre(site),
+                        registre_questions=RegistreQuestions(site),
                         publier=lambda sujet, message: client.publish(sujet, message, qos=1))
 
     def a_la_connexion(client, donnees, drapeaux, code, proprietes=None):

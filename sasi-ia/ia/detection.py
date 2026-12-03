@@ -49,6 +49,23 @@ SEUIL_PRISE_EN_COMPTE_PENTE = 1.0
 FENETRE_PENTE_S = 300      # 5 minutes
 DUREE_SORTIE_S = 300       # 5 minutes en dessous du seuil de sortie
 
+# Critères NETA (ANSI/NETA MTS, tableau 100.18) pour l'électrique : écart de
+# température entre composants semblables sous charge semblable (I-03).
+# Moins de 1 °C : normal ; 1 à 3 °C : déficience possible ; 4 à 15 °C :
+# déficience probable ; plus de 15 °C : anomalie majeure, réparer sans délai.
+# Les critères ne valent qu'à partir de 40 % de la charge nominale.
+#
+# NETA suppose des composants « sous charge semblable ». Trois phases d'une même
+# armoire portent rarement exactement la même charge : comparer leurs
+# températures brutes prendrait une différence de charge pour un défaut (essai du
+# 23/11/2026 : 57 fausses alertes en 30 jours sur l'armoire simulée). L'écart
+# retenu compare donc ce qui reste une fois la charge prise en compte par le
+# modèle : (mesure − attendue) de la phase, moins la médiane du même écart sur
+# ses phases jumelles. C'est la comparaison « à charge égale » que la norme vise.
+NETA_PALIERS = ((15.0, "urgence"), (4.0, "inspection"), (1.0, "information"))
+NETA_CHARGE_MINIMALE = 40.0
+NETA_FAMILLES = ("ARM",)
+
 # Paliers de probabilité d'atteindre le seuil dangereux. Ils commandent le
 # niveau d'alerte au même titre que le score : une probabilité de 75 % appelle
 # une inspection, même si la température n'a encore rien d'anormal.
@@ -68,8 +85,16 @@ class DetecteurEquipement:
 
     def __init__(self, equipement, biais=0.0, dispersion=1.0, criticite=1,
                  seuil_fixe_inspection=None, seuil_fixe_urgence=None,
-                 cloture_auto_s=None, temps_montee_min=30):
+                 cloture_auto_s=None, temps_montee_min=30, facteur_seuils=1.0,
+                 neta=False):
         self.equipement = equipement
+        # Seuils propres à l'équipement : ceux du code, multipliés par le facteur
+        # que la calibration conforme a trouvé pour sa zone (ia/seuils.py).
+        self.facteur_seuils = float(facteur_seuils or 1.0)
+        self.seuils_entree = {n: v * self.facteur_seuils for n, v in SEUILS_ENTREE.items()}
+        self.seuils_sortie = {n: v * self.facteur_seuils for n, v in SEUILS_SORTIE.items()}
+        self.neta = bool(neta)
+        self.depuis_neta = {n: None for n in SEUILS_ENTREE}
         self.biais = biais
         self.dispersion = max(dispersion, 0.2)      # jamais zéro
         self.criticite = criticite
@@ -176,14 +201,57 @@ class DetecteurEquipement:
                 self.depuis_risque[niveau] = None
         return vise
 
-    def traiter(self, secondes, mesuree, attendue, mediane_jumeaux=None):
+    def _niveau_neta(self, secondes, ecart, charge_pct):
+        """Classement NETA de l'écart avec les composants semblables, confirmé dans la durée.
+
+        Sous 40 % de charge, la norme ne s'applique pas : le classement est
+        plafonné à « information », et l'état le dit.
+        """
+        brut = "normal"
+        if ecart is not None:
+            for palier, niveau in NETA_PALIERS:
+                # « plus de 15 °C » pour l'urgence ; « à partir de » pour les autres paliers
+                if ecart > palier if niveau == "urgence" else ecart >= palier:
+                    brut = niveau
+                    break
+        charge_suffisante = charge_pct is None or charge_pct >= NETA_CHARGE_MINIMALE
+        if not charge_suffisante and NIVEAUX.index(brut) > NIVEAUX.index("information"):
+            brut = "information"
+        confirme = "normal"
+        for niveau in ("information", "surveillance", "inspection", "urgence"):
+            if NIVEAUX.index(brut) >= NIVEAUX.index(niveau):
+                if self.depuis_neta[niveau] is None:
+                    self.depuis_neta[niveau] = secondes
+                if secondes - self.depuis_neta[niveau] >= CONFIRMATION_S[niveau]:
+                    confirme = niveau
+            else:
+                self.depuis_neta[niveau] = None
+        return confirme, {"ecart": None if ecart is None else round(ecart, 2),
+                          "classe": brut, "niveau": confirme,
+                          "charge_suffisante": charge_suffisante}
+
+    def traiter(self, secondes, mesuree, attendue, mediane_jumeaux=None, charge_pct=None,
+                mesure_fiable=True, mediane_ecarts_jumeaux=None):
         """Traite une mesure et renvoie l'état courant.
 
-        secondes : horodatage en secondes (n'importe quelle origine, du moment qu'elle est constante)
+        secondes      : horodatage en secondes (origine quelconque, mais constante)
+        charge_pct    : charge de l'équipement, pour la règle des 40 % de NETA
+        mesure_fiable : faux sur une surface trop réfléchissante (I-06) ; l'alerte
+                        est alors plafonnée à « surveillance », sauf seuil fixe d'urgence
         """
         s1 = self._signal_ecart(secondes, mesuree, attendue)
         pente, s2 = self._signal_pente(secondes, mesuree, attendue)
         ecart_jumeau, s3 = self._signal_jumeau(mesuree, mediane_jumeaux)
+        neta = None
+        if self.neta and (mediane_ecarts_jumeaux is not None or mediane_jumeaux is not None):
+            # l'électrique est jugé par la norme, et non par le signal S3 maison ;
+            # à charge égale si les écarts des jumelles sont connus (voir plus haut)
+            ecart_neta = ((mesuree - attendue) - mediane_ecarts_jumeaux
+                          if mediane_ecarts_jumeaux is not None else ecart_jumeau)
+            niveau_neta, neta = self._niveau_neta(secondes, ecart_neta, charge_pct)
+            s3 = 0.0
+        else:
+            niveau_neta = "normal"
 
         # La vitesse de montée n'est prise en compte que si la température est
         # déjà au-dessus de ce qui est attendu. Sinon, une montée normale
@@ -196,7 +264,7 @@ class DetecteurEquipement:
         # Niveau visé par le score, une fois la durée de confirmation écoulée
         vise = "normal"
         for niveau in ("information", "surveillance", "inspection", "urgence"):
-            if score >= SEUILS_ENTREE[niveau]:
+            if score >= self.seuils_entree[niveau]:
                 if self.depuis[niveau] is None:
                     self.depuis[niveau] = secondes
                 if secondes - self.depuis[niveau] >= CONFIRMATION_S[niveau]:
@@ -228,8 +296,19 @@ class DetecteurEquipement:
         if NIVEAUX.index(vise_risque) > NIVEAUX.index(vise):
             vise = vise_risque
 
+        if NIVEAUX.index(niveau_neta) > NIVEAUX.index(vise):
+            vise = niveau_neta
+
+        # Surface trop réfléchissante : la mesure ne permet pas d'aller au-delà
+        # de la surveillance. Le seuil fixe, plus bas, reste seul juge de l'urgence.
+        plafonne = False
+        if not mesure_fiable and NIVEAUX.index(vise) > NIVEAUX.index("surveillance"):
+            vise, plafonne = "surveillance", True
+
         # Les seuils fixes s'appliquent en permanence, sans confirmation
         fixe = self._niveau_seuils_fixes(mesuree)
+        if not mesure_fiable and fixe == "inspection":
+            fixe = "surveillance"
         if NIVEAUX.index(fixe) > NIVEAUX.index(vise):
             vise = fixe
 
@@ -245,7 +324,7 @@ class DetecteurEquipement:
             if self.niveau == "urgence":
                 if self.cloture_auto_s is None:
                     pass                               # une urgence ne se lève que par une personne
-                elif score < SEUILS_SORTIE["inspection"] and fixe == "normal":
+                elif score < self.seuils_sortie["inspection"] and fixe == "normal":
                     if self.debut_sortie is None:
                         self.debut_sortie = secondes
                     elif secondes - self.debut_sortie >= self.cloture_auto_s:
@@ -253,7 +332,7 @@ class DetecteurEquipement:
                 else:
                     self.debut_sortie = None
             else:
-                seuil_sortie = SEUILS_SORTIE[self.niveau]
+                seuil_sortie = self.seuils_sortie[self.niveau]
                 risque_retombe = (NIVEAUX.index(vise_risque) < NIVEAUX.index(self.niveau))
                 if score < seuil_sortie and fixe == "normal" and risque_retombe:
                     if self.debut_sortie is None:
@@ -286,6 +365,12 @@ class DetecteurEquipement:
             "risque_detail": evaluation,
             "niveau_par_le_score": vise,
             "niveau_par_le_risque": vise_risque,
+            # Seuil fixe atteint : la seule alerte qu'aucune suspension n'arrête.
+            "niveau_seuil_fixe": fixe,
+            "neta": neta,
+            "mesure_fiable": bool(mesure_fiable),
+            "plafonne_fiabilite": plafonne,
+            "facteur_seuils": self.facteur_seuils,
             "niveau": self.niveau,
             "niveau_precedent": ancien,
             "changement": self.niveau != ancien,
@@ -298,6 +383,7 @@ class DetecteurEquipement:
         self.niveau = "normal"
         self.depuis = {n: None for n in SEUILS_ENTREE}
         self.depuis_risque = {n: None for n in PALIERS_RISQUE}
+        self.depuis_neta = {n: None for n in SEUILS_ENTREE}
         self.debut_sortie = None
         self.debut_alerte = None
         self.risque = None                 # dernière évaluation du risque
@@ -305,7 +391,7 @@ class DetecteurEquipement:
 
 def parcourir(mesures, biais=0.0, dispersion=1.0, criticite=1,
               seuil_fixe_inspection=None, seuil_fixe_urgence=None,
-              cloture_auto_s=None, temps_montee_min=30):
+              cloture_auto_s=None, temps_montee_min=30, facteur_seuils=1.0, neta=False):
     """Passe une série complète de mesures dans le détecteur.
 
     mesures : liste de dictionnaires {secondes, t_mesuree, t_attendue, equipement}
@@ -323,13 +409,16 @@ def parcourir(mesures, biais=0.0, dispersion=1.0, criticite=1,
                 seuil_fixe_inspection=seuil_fixe_inspection,
                 seuil_fixe_urgence=seuil_fixe_urgence,
                 cloture_auto_s=cloture_auto_s,
-                temps_montee_min=temps_montee_min)
+                temps_montee_min=temps_montee_min,
+                facteur_seuils=facteur_seuils, neta=neta)
         if m.get("dispersion") is not None:
             detecteurs[eq].dispersion = max(m["dispersion"], 0.2)
         if m.get("biais") is not None:
             detecteurs[eq].biais = m["biais"]
         etat = detecteurs[eq].traiter(m["secondes"], m["t_mesuree"], m["t_attendue"],
-                                      m.get("mediane_jumeaux"))
+                                      m.get("mediane_jumeaux"), m.get("charge_pct"),
+                                      m.get("mesure_fiable", True),
+                                      m.get("mediane_ecarts_jumeaux"))
         etats.append(etat)
         if etat["changement"] and etat["niveau"] != "normal":
             alertes.append({

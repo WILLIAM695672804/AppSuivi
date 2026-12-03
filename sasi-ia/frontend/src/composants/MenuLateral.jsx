@@ -6,7 +6,11 @@ const ENTREES = [
   ['tableau', 'Tableau de bord', null],
   ['suivi', 'Suivi des températures', null],
   ['alertes', 'Alertes', null],
+  ['risque', 'Risque incendie', null],
   ['equipements', 'Équipements', null],
+  ['interventions', 'Interventions', null],
+  ['assistant', 'Assistant', null],
+  ['permis', 'Permis de feu', null],
   ['rapports', 'Rapports', 'rapports'],
   ['administration', 'Administration', 'administrer'],
 ];
@@ -37,7 +41,7 @@ export default function MenuLateral({ ecran, aller, nbAlertes, session }) {
           </li>
         ))}
       </ul>
-      <p className="menu-pied">Version 1 — température</p>
+      <p className="menu-pied">Version 2 — température</p>
     </nav>
   );
 }

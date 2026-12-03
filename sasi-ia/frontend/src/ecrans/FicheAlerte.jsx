@@ -1,14 +1,24 @@
 import React, { useState } from 'react';
 
+import DialogueCloture from '../composants/DialogueCloture.jsx';
 import EnAttente from '../composants/EnAttente.jsx';
+import PanneauIntervention from '../composants/PanneauIntervention.jsx';
+import PanneauPreuves from '../composants/PanneauPreuves.jsx';
 import Panneau from '../composants/Panneau.jsx';
 import { useDonnees, useSerie } from '../services/donnees.jsx';
 import { depuis, heure, signe } from '../services/format.js';
-import { peut } from '../services/session.js';
+import { peut, rolesAutorises } from '../services/session.js';
 import {
-  Button, Dialog, Field, LEVEL_LABEL, LevelBadge, STATE_LABEL, Select, StatCard,
-  TemperatureChart, Textarea, formatTemperature,
+  Button, LEVEL_LABEL, LevelBadge, STATE_LABEL, StatCard, StatusBanner,
+  TemperatureChart, formatTemperature,
 } from '../systeme.js';
+
+const CLASSES_NETA = {
+  normal: 'moins de 1 °C : normal',
+  information: '1 à 3 °C : déficience possible',
+  inspection: '4 à 15 °C : déficience probable, réparer dès que possible',
+  urgence: 'plus de 15 °C : anomalie majeure, réparer sans délai',
+};
 
 // Les types d'événements viennent du moteur d'alertes ; on les écrit en clair.
 const LIBELLES_EVENEMENT = {
@@ -18,6 +28,10 @@ const LIBELLES_EVENEMENT = {
   assignation: 'Assignation',
   cloture: 'Clôture',
   escalade: 'Relance',
+  sommeil: 'Mise en sommeil',
+  maintenance: 'Mise en maintenance',
+  permis_feu: 'Permis de feu',
+  passe_outre_suspension: 'Seuil fixe d’urgence : suspension outrepassée',
 };
 
 /** Couleur de la jauge : les paliers qui commandent les niveaux d'alerte. */
@@ -32,8 +46,7 @@ function niveauDuRisque(pourcentage) {
 export default function FicheAlerte({ id, aller }) {
   const D = useDonnees();
   const [dialogue, setDialogue] = useState(false);
-  const [constat, setConstat] = useState('');
-  const [justifiee, setJustifiee] = useState('');
+  const [bons, setBons] = useState([]);
 
   const alerte = [...D.alertes, ...D.historique].find((a) => a.id === id) || D.alertes[0];
   // Les crochets React s'appellent toujours, même quand l'alerte est introuvable.
@@ -89,6 +102,57 @@ export default function FicheAlerte({ id, aller }) {
             </div>
           </Panneau>
 
+          {(alerte.cause || alerte.neta || alerte.mesureFiable === false) && (
+            <Panneau titre="Diagnostic">
+              {alerte.mesureFiable === false && (
+                <StatusBanner kind="technique" title="Mesure peu fiable">
+                  {alerte.fiabilite || 'Surface trop réfléchissante pour une mesure sûre.'}
+                  {' '}L’alerte est plafonnée à « surveillance », sauf seuil fixe d’urgence.
+                </StatusBanner>
+              )}
+              {alerte.cause && (
+                <div className="cause-probable">
+                  <h3>Cause probable</h3>
+                  <p>
+                    <strong>{alerte.cause}</strong>
+                    {alerte.causeProbabilite != null
+                      && ` — ${Math.round(alerte.causeProbabilite * 100)} %`}
+                  </p>
+                  {alerte.actionCause && <p>{alerte.actionCause}</p>}
+                  {alerte.causes.length > 1 && (
+                    <ul className="facteurs">
+                      {alerte.causes.slice(1).map((c) => (
+                        <li key={c.type}>
+                          Autre piste : {c.libelle.split(' :')[0]}
+                          {' '}({Math.round(c.probabilite * 100)} %)
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="note">
+                    Tirée de la forme de la montée, rapprochée d’une bibliothèque de
+                    signatures. À confirmer sur place : indiquez la cause constatée à la clôture.
+                  </p>
+                </div>
+              )}
+              {alerte.neta && alerte.neta.ecart != null && (
+                <div>
+                  <h3>Critère électrique NETA</h3>
+                  <p>
+                    Écart avec les phases semblables : {formatTemperature(alerte.neta.ecart)} °C,
+                    {' '}{CLASSES_NETA[alerte.neta.classe] || alerte.neta.classe}.
+                  </p>
+                  {!alerte.neta.charge_suffisante && (
+                    <p className="note">
+                      Charge inférieure à 40 % : la norme ne s’applique pas pleinement,
+                      le classement est plafonné à « information ».
+                    </p>
+                  )}
+                </div>
+              )}
+            </Panneau>
+          )}
+
           <Panneau titre="24 dernières heures">
             {!donnees ? <EnAttente hauteur={320} /> : (
               <TemperatureChart
@@ -125,8 +189,14 @@ export default function FicheAlerte({ id, aller }) {
                   Assigner à un technicien
                 </Button>
               )}
-              {peut(D.session, 'cloturer') && (
+              {alerte.etat !== 'cloturee' && peut(D.session, 'cloturer') && (
                 <Button variant="secondary" onClick={() => setDialogue(true)}>Clôturer</Button>
+              )}
+              {alerte.etat !== 'cloturee' && !peut(D.session, 'cloturer') && (
+                <p className="note">
+                  Clôture réservée au rôle {rolesAutorises('cloturer')} : c’est la personne
+                  intervenue qui dit si l’alerte était justifiée.
+                </p>
               )}
               <Button variant="quiet" onClick={() => aller('equipement', eq.id)}>
                 Voir l’équipement
@@ -157,6 +227,9 @@ export default function FicheAlerte({ id, aller }) {
             </Panneau>
           )}
 
+          <PanneauIntervention alerte={alerte} surBons={setBons} />
+          <PanneauPreuves alerte={alerte} equipement={eq} />
+
           <Panneau titre="Historique de l’alerte">
             <ol className="historique">
               {(alerte.evenements || []).map((e, i) => (
@@ -175,34 +248,14 @@ export default function FicheAlerte({ id, aller }) {
         </div>
       </div>
 
-      <Dialog
-        open={dialogue}
-        title="Clôturer l’alerte"
-        confirmLabel="Clôturer"
-        cancelLabel="Annuler"
-        confirmDisabled={!constat || !justifiee}
-        onCancel={() => setDialogue(false)}
-        onConfirm={() => {
-          D.action(alerte.equipement, 'cloturer', {
-            par: D.session.nom, constat, justifiee: justifiee === 'oui',
-          });
-          setDialogue(false);
-        }}
-      >
-        <Field label="Compte rendu de l’intervention" required>
-          <Textarea rows={3} value={constat} onChange={(e) => setConstat(e.target.value)} />
-        </Field>
-        <Field label="L’alerte était-elle justifiée ?" required>
-          <Select value={justifiee} onChange={(e) => setJustifiee(e.target.value)}>
-            <option value="">Choisir</option>
-            <option value="oui">Oui</option>
-            <option value="non">Non</option>
-          </Select>
-        </Field>
-        <p className="note">
-          La clôture est impossible sans compte rendu ni réponse à cette question.
-        </p>
-      </Dialog>
+      <DialogueCloture
+        alerte={alerte}
+        bonOuvert={bons.find((b) => ['ouvert', 'en_cours'].includes(b.statut))}
+        ouvert={dialogue}
+        surFermeture={() => setDialogue(false)}
+        surCloture={(reponse) => D.action(alerte.equipement, 'cloturer',
+          { par: D.session.nom, ...reponse })}
+      />
     </div>
   );
 }

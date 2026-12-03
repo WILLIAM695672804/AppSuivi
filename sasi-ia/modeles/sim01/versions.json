@@ -1,6 +1,54 @@
 {
-  "en_service": "v19",
+  "en_service": "v21",
   "versions": [
+    {
+      "version": "v21",
+      "entraine_le": "2026-11-23T23:53:58",
+      "familles": [
+        "ARM",
+        "CHD",
+        "MOT",
+        "POM",
+        "RES"
+      ],
+      "erreurs": {
+        "ARM": 0.280375984559557,
+        "CHD": 0.41534711986611955,
+        "MOT": 0.27647676627351525,
+        "POM": 0.29109357911474254,
+        "RES": 0.4850269679719158
+      },
+      "erreur_moyenne": 0.34966408355717,
+      "periode": null,
+      "mesures": null,
+      "evaluation": null,
+      "retours": 0,
+      "en_service": true
+    },
+    {
+      "version": "v20",
+      "entraine_le": "2026-11-23T23:33:59",
+      "familles": [
+        "ARM",
+        "CHD",
+        "MOT",
+        "POM",
+        "RES"
+      ],
+      "erreurs": {
+        "ARM": 0.280375984559557,
+        "CHD": 0.41534711986611955,
+        "MOT": 0.27647676627351525,
+        "POM": 0.29109357911474254,
+        "RES": 0.4850269679719158
+      },
+      "erreur_moyenne": 0.34966408355717,
+      "periode": null,
+      "mesures": null,
+      "evaluation": null,
+      "retours": 0,
+      "en_service": false
+    },
     {
       "version": "v19",
       "entraine_le": "2026-09-23T22:40:38",
@@ -30,7 +78,7 @@
         "delai_median_s": 2430.0
       },
       "retours": 38,
-      "en_service": true
+      "en_service": false
     },
     {
       "version": "v18",

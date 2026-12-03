@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 
+import DialogueCloture from '../composants/DialogueCloture.jsx';
 import Panneau from '../composants/Panneau.jsx';
 import { useDonnees } from '../services/donnees.jsx';
-import { peut } from '../services/session.js';
+import { peut, rolesAutorises } from '../services/session.js';
 import { duree, heure } from '../services/format.js';
 import {
   Button, Chip, DataTable, EmptyState, LEVEL_LABEL, LevelBadge, NIVEAUX, STATE_LABEL,
@@ -33,6 +34,8 @@ export default function ListeAlertes({ aller }) {
   const [etats, setEtats] = useState(['ouverte', 'acquittee', 'assignee']);
   const [relance, setRelance] = useState(false);
   const [tri, setTri] = useState({ key: 'niveau', dir: 'desc' });
+  const [aCloturer, setACloturer] = useState(null);
+  const peutCloturer = peut(D.session, 'cloturer');
 
   const bascule = (valeur, liste, majorer) => majorer(
     liste.includes(valeur) ? liste.filter((v) => v !== valeur) : [...liste, valeur]);
@@ -90,6 +93,12 @@ export default function ListeAlertes({ aller }) {
               {l.assignee ? 'Réassigner' : 'Assigner'}
             </Button>
           )}
+          {peutCloturer && (
+            <Button size="sm" variant="quiet"
+              onClick={(e) => { e.stopPropagation(); setACloturer(l); }}>
+              Clôturer
+            </Button>
+          )}
         </div>
       )
     ) },
@@ -98,6 +107,12 @@ export default function ListeAlertes({ aller }) {
   return (
     <div className="ecran">
       <h1>Alertes<span className="titre-compte">{lignes.length} alertes affichées</span></h1>
+      {!peutCloturer && (
+        <p className="note">
+          La clôture, avec la réponse « alerte justifiée ? » qui fait apprendre l’IA, est
+          réservée au rôle {rolesAutorises('cloturer')}.
+        </p>
+      )}
 
       <Panneau>
         <div className="filtres">
@@ -152,6 +167,14 @@ export default function ListeAlertes({ aller }) {
           )}
         />
       </Panneau>
+
+      <DialogueCloture
+        alerte={aCloturer}
+        ouvert={Boolean(aCloturer)}
+        surFermeture={() => setACloturer(null)}
+        surCloture={(reponse) => D.action(aCloturer.equipement, 'cloturer',
+          { par: D.session.nom, ...reponse })}
+      />
     </div>
   );
 }

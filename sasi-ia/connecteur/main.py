@@ -14,6 +14,7 @@ Réglages par variables d'environnement :
 import json
 import os
 import time
+from collections import OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -35,6 +36,11 @@ PERIODE_CONTROLE_S = 60
 # on considère que le flux est rejoué (outils/rejeu.py, essais, démonstrations) :
 # les contrôles de caméra se règlent alors sur l'horloge des données.
 ECART_REJEU_S = 3600
+
+# Dédoublonnage (A-08) : le boîtier du site renvoie ses messages après une
+# coupure, avec la garantie « au moins une fois » de MQTT. Un même message peut
+# donc arriver deux fois ; son identifiant, attribué à la source, le trahit.
+MEMOIRE_IDENTIFIANTS = 50000
 
 
 def horodatage_en_secondes(horodatage):
@@ -89,6 +95,10 @@ class Connecteur:
             self.compteurs["ecartees"] += 1
             return []
 
+        if self._deja_vu(fiche.get("id_message")):
+            self.compteurs["doublons"] = self.compteurs.get("doublons", 0) + 1
+            return []
+
         camera = fiche.get("camera", "inconnue")
         horodatage = fiche.get("horodatage")
         secondes = horodatage_en_secondes(horodatage) if horodatage else maintenant
@@ -130,6 +140,18 @@ class Connecteur:
             self.publier(SUJET_VALIDEES.format(site=self.site.identifiant),
                          json.dumps({"mesures": conservees}))
         return conservees
+
+    def _deja_vu(self, identifiant):
+        """Vrai si ce message a déjà été traité. Mémoire bornée, la plus ancienne oubliée."""
+        if not identifiant:
+            return False
+        vus = self.__dict__.setdefault("_identifiants_vus", OrderedDict())
+        if identifiant in vus:
+            return True
+        vus[identifiant] = None
+        if len(vus) > MEMOIRE_IDENTIFIANTS:
+            vus.popitem(last=False)
+        return False
 
     def traiter_contexte(self, charge_utile):
         """Enregistre l'état de marche et la charge des équipements."""

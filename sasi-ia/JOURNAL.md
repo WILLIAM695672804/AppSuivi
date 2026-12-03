@@ -30,6 +30,131 @@ Les plus récentes en haut.
 
 ---
 
+## 24/11/2026 — Alignement sur l'architecture technique SFPP
+
+William a demandé un alignement complet sur le document SFPP, sans tenir compte
+des points d'attention signalés (cible P5/P15/P30 « départ de feu », classes
+C2–C3 supervisées, objectifs chiffrés, outils du jumeau). Tout est construit
+dans `sfpp/`, à côté de la chaîne thermique de SASI, qui reste intacte.
+
+**Ce qui est en place** : niveaux 0 à 6 (voir README, section SFPP). Le jumeau
+modélise les trois équipements pilotes du document ; les modèles demandés
+(autoencodeur, Adaptive Random Forest, LSTM, fusion) sont entraînés et
+comparés à Isolation Forest et XGBoost selon le protocole du document.
+
+**Quatre défauts trouvés et corrigés en cours de route** :
+1. La forêt adaptative, nourrie dans l'ordre chronologique, prenait chaque
+   changement de classe pour une dérive et ne retenait que la dernière classe
+   (F1 macro 23 %). Apprentissage initial mélangé, en trois passes : 61 à 80 %.
+2. La calibration isotonique de la fusion, apprise sur une ou deux
+   inflammations, aplatissait les probabilités ; une régression libre donnait
+   même un poids négatif aux signaux (−7 sur A). Fusion monotone (coefficients
+   de A, C, T positifs) puis calibration de Platt.
+3. Le jumeau faisait progresser les défauts équipement arrêté : la sévérité
+   accumulée la nuit provoquait une inflammation quelques minutes après le
+   redémarrage, sans précurseur. Les défauts électriques et mécaniques
+   progressent désormais sur le temps de marche.
+4. Seuils choisis minute par minute sur trop peu de positifs (jusqu'à 37
+   fausses alertes par semaine) ; ils le sont désormais par événement.
+
+**Résultats (test indépendant : 2 campagnes de 30 jours jamais vues)** :
+
+| Équipement | Inflammations anticipées | Délai médian | Fausses alertes / semaine |
+|---|---|---|---|
+| TGBT | 7 / 10 | 32 min | 0,70 |
+| Moteur | 5 / 5 | 48 min | 0,35 |
+| Silo | 3 / 3 | 34 min | 0,23 |
+
+Les objectifs « par minute » du document (sensibilité ≥ 95 %, précision ≥ 85 %,
+F1 ≥ 90 %) ne sont pas atteints (précision par minute de 6 à 41 %) ; la
+disponibilité ≥ 99 % l'est. La fusion s'appuie surtout sur T(t), la dérive
+prévue par le LSTM (poids 0,85 à 1,0). Chiffres issus du jumeau : ils
+mesurent la cohérence de la chaîne, pas sa justesse sur site.
+
+Tests : 387/387 en Python (43 nouveaux), 97 en interface. Modèle SFPP v1 en
+service. Rien n'est commité.
+
+## 24/11/2026 — Interface : les services de la version 2 qui n'avaient pas d'écran
+
+Les services de la version 2 étaient presque tous branchés, mais six restaient
+invisibles : on ne pouvait les atteindre qu'en appelant l'API à la main.
+
+- **Bons d'intervention** (menu « Interventions ») : registre de tous les bons du
+  site, filtré par statut, avec les actions Commencer, Terminer et Annuler. La
+  clôture d'un bon (travaux obligatoires, pièces, durée) est désormais une boîte
+  commune avec la fiche d'alerte.
+- **Assistant** (menu « Assistant ») : le même assistant que dans la fiche
+  équipement, mais pour tout le site. L'équipement devient facultatif et la page
+  garde l'historique de la séance.
+- **Journal des suspensions** : onglet « Suspensions » des rapports, et
+  historique des permis dans l'écran des permis de feu. C'est la trace que
+  l'ISA-18.2 exige pour toute alarme mise hors service.
+- **Signatures de défaillance** et **alertes techniques** (caméras muettes ou
+  figées, dérive du modèle) : deux nouveaux onglets de l'administration.
+  Jusqu'ici, le tableau de bord n'affichait que la dernière alerte technique.
+- **Ma phrase de passe** : bouton de la barre haute, en mode serveur
+  uniquement. Il exige 15 caractères et une confirmation, puis déconnecte, car le
+  serveur ferme toutes les sessions du compte.
+
+Tests de l'interface : 84 → 93 ; ESLint ne signale aucune erreur ; la
+compilation réussit. Les nouveaux écrans n'ont pas encore été essayés dans un
+navigateur réel.
+
+## 24/11/2026 — Version 2 : vingt améliorations, et une norme mal appliquée
+
+**Fait.** Les vingt améliorations du « Cahier des améliorations v2 » (document
+partagé) sont réalisées : comptes et droits vérifiés par le serveur, journal
+d'audit chaîné, gestion des alarmes (sommeil, maintenance, permis de feu,
+inondations, indicateurs ISA-18.2), seuils conformes, cause probable, critères
+NETA, dérive, questions de l'IA, émissivité, assistant sourcé, preuves (image,
+relecture, bons, rapport d'incident figé, thermographie), messages sans modem,
+boîtier hors ligne et alarme vocale. 344 tests réussis, contre 223 avant.
+
+**Mesuré sur le lot B de la brasserie (60 pannes, 30 jours).**
+
+| Version | Détectées | Fausses alertes | Délai médian |
+|---|---|---|---|
+| Avant (seuils fixes) | 60/60 | 19 | 39 min |
+| NETA sur températures brutes | 60/60 | 76 | 39 min |
+| Seuils conformes seuls | 60/60 | 23 | 27 min |
+| Version 2 finale | 60/60 | 23 | 27 min |
+
+Cause probable à l'ouverture de l'alerte : 41 justes sur 60, 12 « indéterminées »,
+soit 41 sur 48 quand une cause est affirmée.
+
+**Constaté : NETA mal appliquée.** La norme compare des composants « sous charge
+semblable ». Les trois phases simulées portent des charges différentes ;
+comparer leurs températures brutes a produit 57 fausses alertes sur l'armoire.
+Décidé : comparer les écarts à la température attendue, ce qui neutralise la
+charge. Les 57 fausses alertes ont disparu.
+
+**Constaté : seuils conformes, un premier repli faux.** Avec une demi-vie de
+7 jours, neuf jours de calibrage pèsent moins d'une semaine utile : l'objectif
+devenait inatteignable partout, et le repli relevait tous les seuils. Décidé :
+demi-vie de 30 jours, et seuils d'origine conservés quand le calibrage est
+insuffisant. Résultat : 12 minutes gagnées sur la détection, 4 fausses alertes
+de plus en 30 jours (zones 5 et 6), objectif tenu dans toutes les zones sauf la
+zone 1. Ses 18 fausses alertes existaient déjà : seuil fixe du moulin trop bas
+pour le climat de Douala (entrée du 22/09/2026), que les seuils conformes ne
+touchent pas. Zones 2 et 4 : objectif inatteignable sans perdre la détection,
+déclaré tel quel (chaudières mal prédites, entrée du 23/09/2026).
+
+**Défauts réels trouvés par les tests en chemin.** Un refus du serveur n'était
+affiché nulle part dans l'interface (bandeau « Action refusée » ajouté) ; deux
+messages du boîtier écrits dans la même milliseconde pouvaient repartir dans le
+désordre (rang séquentiel ajouté à l'identifiant) ; le panneau des questions
+disparaissait avec son message de remerciement.
+
+**Limites assumées.** Tout est mesuré sur données simulées, et la bibliothèque
+des causes reprend les signatures du simulateur : cohérence, pas justesse sur
+le terrain. Les services payants (SMS, WhatsApp, IA générative) sont livrés
+désactivés ; ils écrivent dans journaux/messages.log tant qu'ils ne sont pas
+configurés.
+
+**À faire avant le déploiement.** Créer le premier administrateur
+(outils/comptes.py) ; sinon, les écrans exigent un compte que personne n'a.
+Définir AUDIT_CLE dans .env.
+
 ## 25/10/2026 — Première mise en service : trois pannes, une seule famille
 
 **Constaté.** La pile de production, validée statiquement — 222 tests, deux
@@ -229,3 +354,26 @@ de panne sans mettre le contrat à jour fait désormais échouer les tests.
 absent : il fait chercher la panne du mauvais côté. Les écarts assumés avec le
 document 1.0 sont consignés en fin de `integration/README.md` — dix-sept
 équipements et non quinze, `debut` en secondes, dix signatures de panne.
+
+## 01/12/2026 — Super-administrateur et double authentification
+
+**Décidé avec William**, après une étude des normes (CIS v8 5.4 et 6.5, OWASP
+ASVS 5.0 6.3.3 et 8.4.2, NIST SP 800-63B-4 et 800-53 AC-5, AC-6, AU-9, ISO 27001
+A.5.18, A.8.2, A.8.15, IEC 62443-3-3 SR 1.1, 2.8, 2.9, ANSSI PA-022, loi n° 2024/017) :
+
+- nouveau rôle `superadmin`, créé et modifié **seulement en ligne de commande** ;
+  il administre et n'exploite pas (aucun droit « voir ») ;
+- l'administrateur ne gère plus que les comptes ordinaires ;
+- double authentification TOTP obligatoire pour les rôles privilégiés, dix codes
+  de secours, rejeu refusé ; compte d'urgence à codes de secours seuls, qui
+  alerte à chaque usage ;
+- actions sensibles soumises à reconfirmation (réponse 428) ;
+- réglages bornés (1 h d'inactivité, 24 h de session au plus), revue des comptes,
+  journaux des services masqués, export scellé du journal d'audit.
+
+**Limites assumées.** TOTP ne résiste pas à l'hameçonnage en temps réel (une clé
+FIDO2 serait le niveau 3 d'ASVS). Le secret TOTP est conservé en clair dans
+`comptes/utilisateurs.json` (droits 0600), comme les empreintes. Les sessions
+restent en mémoire : un redémarrage les ferme. En conteneurs, les journaux des
+services ne sont pas lisibles depuis la console (`sasi logs` sur le serveur).
+

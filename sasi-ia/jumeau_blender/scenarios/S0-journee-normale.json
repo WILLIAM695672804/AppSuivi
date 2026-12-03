@@ -1,0 +1,23 @@
+{
+  "id": "S0-journee-normale",
+  "titre": "Journée de production sans panne",
+  "resume": "Vingt-quatre heures ordinaires : démarrages, pleine charge, arrêts et nettoyage du soir. Sert de témoin : toute alerte d'inspection ou d'urgence est une fausse alerte.",
+  "zone": null,
+  "debut": "2026-09-21T05:00:00Z",
+  "duree_min": 1440,
+  "facteur": 240,
+  "graine": 100,
+  "pannes": [],
+  "animations": [],
+  "solution": {
+    "niveau_attendu": "normal",
+    "detection_max_min": null,
+    "cause": "Aucune panne : fonctionnement nominal du site.",
+    "actions": ["Aucune alerte d'inspection ni d'urgence ne doit être émise."],
+    "fausses_pistes": [
+      "Montée en température des moteurs de mouture au démarrage de 6 h.",
+      "Armoires électriques plus chaudes à pleine charge de la chaufferie (ambiance de la zone 4 supérieure de 7 °C).",
+      "Chauffe de la résistance et de la cuve NEP pendant le nettoyage de 22 h."
+    ]
+  }
+}

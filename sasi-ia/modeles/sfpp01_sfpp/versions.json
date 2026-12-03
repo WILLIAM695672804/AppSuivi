@@ -1,0 +1,33 @@
+[
+  {
+    "version": "v1",
+    "le": "2026-11-24T07:46:50.264112+00:00",
+    "en_service": true,
+    "rapport": {
+      "parametres": {
+        "site": "sfpp_pilote",
+        "campagnes": 10,
+        "jours": 30,
+        "graine": 100,
+        "en_service": true
+      },
+      "resume": {
+        "Z1-TGBT-01": {
+          "sensibilite_evenements": 0.7,
+          "faux_positifs_par_semaine": 0.7000000000000001,
+          "pr_auc_p15": 0.14753590917353746
+        },
+        "Z2-MOT-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.35000000000000003,
+          "pr_auc_p15": 0.3201546304994902
+        },
+        "Z3-SIL-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.23333333333333334,
+          "pr_auc_p15": 0.03401042288745897
+        }
+      }
+    }
+  }
+]

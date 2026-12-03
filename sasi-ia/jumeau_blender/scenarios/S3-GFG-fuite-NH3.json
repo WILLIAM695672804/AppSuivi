@@ -1,0 +1,39 @@
+{
+  "id": "S3-GFG-fuite-NH3",
+  "titre": "Fuite d'ammoniac et perte de froid du groupe froid",
+  "resume": "Une fuite sur le circuit d'ammoniac de Z3-GFG-01 vide progressivement la charge frigorifique : le groupe ne tient plus sa consigne de -7 °C et la cave se réchauffe pendant la nuit.",
+  "zone": 3,
+  "debut": "2026-09-21T23:00:00Z",
+  "duree_min": 540,
+  "facteur": 90,
+  "graine": 103,
+  "pannes": [
+    {
+      "id_panne": "P-S3-01",
+      "equipement": "Z3-GFG-01",
+      "type": "derive_froid",
+      "debut_min": 30,
+      "duree_min": 480,
+      "intensite": 3.5,
+      "description": "Perte progressive de charge NH3 : +3,5 °C par heure sur la température de sortie"
+    }
+  ],
+  "animations": [
+    {"type": "nappe_gaz", "objet": "Z3-NH3-01", "debut_min": 30, "fin_min": 510, "gaz": "NH3", "rayon_m": 6}
+  ],
+  "solution": {
+    "niveau_attendu": "inspection",
+    "detection_max_min": 180,
+    "cause": "Fuite de fluide frigorigène (ammoniac) sur le groupe froid Z3-GFG-01 : perte de charge, la consigne n'est plus tenue.",
+    "actions": [
+      "Faire évacuer la zone 3 ; n'y entrer qu'avec un appareil respiratoire isolant.",
+      "Confirmer la fuite par le détecteur Z3-NH3-01 ; ventiler en extraction haute (l'ammoniac monte).",
+      "Isoler le groupe froid et appeler le frigoriste habilité ; rechercher la fuite.",
+      "Basculer la cuverie sur le groupe froid central si possible pour protéger la fermentation."
+    ],
+    "fausses_pistes": [
+      "Hausse d'ambiance : la zone 3 est climatisée autour de 14 °C et ne varie que de 1,5 °C.",
+      "Dégivrage programmé : il dure quelques minutes, pas plusieurs heures."
+    ]
+  }
+}

@@ -221,9 +221,43 @@ def calibrer_par_equipement(lot_a, modeles, part_reservee=0.30):
     return calibrages
 
 
+# ------------------------------------------------------------------ seuils conformes
+def calibrer_seuils(lot_a, modeles, calibrages, objectif=None, part_reservee=0.30):
+    """Seuils par zone, tirés de l'objectif de fausses alertes du site (I-01).
+
+    Même période que le calibrage des dispersions : la fin du lot A, jamais
+    vue à l'entraînement. Le détecteur la parcourt avec les seuils d'origine ;
+    seul le score importe ici.
+    """
+    from ia import seuils as module_seuils
+
+    objectif = SITE.objectif_fausses_alertes() if objectif is None else objectif
+    lot_a = lot_a.sort_values("horodatage")
+    debut_reserve = lot_a["horodatage"].quantile(1 - part_reservee)
+    reserve = lot_a[lot_a["horodatage"] >= debut_reserve]
+    _, depart, etats = detecter(reserve, modeles, calibrages, facteurs=None)
+    if etats.empty:
+        return {}
+    series = {equipement: (tableau["secondes"].to_numpy().tolist(),
+                           tableau["score"].to_numpy().tolist())
+              for equipement, tableau in etats.groupby("equipement")}
+    duree = float(etats["secondes"].max() - etats["secondes"].min())
+    return module_seuils.calibrer_zones(series, SITE.zone, duree, objectif)
+
+
+def facteurs_par_equipement(seuils):
+    """Facteur de seuils de chaque équipement, d'après sa zone."""
+    from ia import seuils as module_seuils
+    return {e: module_seuils.facteur_de(seuils, SITE.zone(e)) for e in SITE.liste()}
+
+
 # ------------------------------------------------------------------ détection
-def detecter(lot_b, modeles, calibrages, cloture_auto_s=1800):
-    """Passe le lot B dans le détecteur et renvoie les alertes."""
+def detecter(lot_b, modeles, calibrages, cloture_auto_s=1800, facteurs=None):
+    """Passe le lot B dans le détecteur et renvoie les alertes.
+
+    facteurs : {equipement: facteur de seuils} issu de calibrer_seuils ; None = seuils d'origine.
+    """
+    from ia import emissivite
     lot_b = lot_b.copy()
     lot_b["regime"] = regime(lot_b)
     lot_b["t_attendue"] = np.nan
@@ -236,17 +270,25 @@ def detecter(lot_b, modeles, calibrages, cloture_auto_s=1800):
     # médiane des phases de l'armoire, pour la comparaison entre équipements jumeaux
     phases = lot_b[lot_b["equipement"].isin(SITE.tous_les_jumeaux())]
     medianes = phases.groupby("horodatage")["t_max"].median() if not phases.empty else None
+    # écarts à la température attendue : la comparaison NETA « à charge égale »
+    medianes_ecarts = ((phases["t_max"] - phases["t_attendue"])
+                       .groupby(phases["horodatage"]).median() if not phases.empty else None)
 
     depart = lot_b["horodatage"].min()
     toutes_alertes, tous_episodes, tous_etats = [], [], []
     for equipement, tableau in lot_b.groupby("equipement"):
         tableau = tableau.sort_values("horodatage")
         secondes = (tableau["horodatage"] - depart).dt.total_seconds().to_numpy()
-        mediane_jumeaux = None
+        mediane_jumeaux = mediane_ecarts = None
         if SITE.jumeaux(equipement) and medianes is not None:
             mediane_jumeaux = medianes.reindex(tableau["horodatage"]).to_numpy()
+            mediane_ecarts = medianes_ecarts.reindex(tableau["horodatage"]).to_numpy()
 
         calibrage = calibrages[equipement]
+        fiche_eq = SITE.fiche(equipement)
+        qualite = emissivite.fiabilite(fiche_eq)
+        charges = (tableau["charge_pct"].to_numpy() if "charge_pct" in tableau
+                   else [None] * len(tableau))
         t_max = tableau["t_max"].to_numpy()
         t_attendue = tableau["t_attendue"].to_numpy()
         regimes = tableau["regime"].to_numpy()
@@ -263,6 +305,10 @@ def detecter(lot_b, modeles, calibrages, cloture_auto_s=1800):
                 "dispersion": reglage["dispersion"],
                 "mediane_jumeaux": (float(mediane_jumeaux[i])
                                     if mediane_jumeaux is not None else None),
+                "mediane_ecarts_jumeaux": (float(mediane_ecarts[i])
+                                           if mediane_ecarts is not None else None),
+                "charge_pct": None if charges[i] is None else float(charges[i]),
+                "mesure_fiable": qualite["fiable"],
             })
         inspection, urgence = seuils_fixes(equipement)
         etats, alertes = parcourir(mesures,
@@ -272,7 +318,9 @@ def detecter(lot_b, modeles, calibrages, cloture_auto_s=1800):
                                seuil_fixe_inspection=inspection,
                                seuil_fixe_urgence=urgence,
                                cloture_auto_s=cloture_auto_s,
-                               temps_montee_min=temps_montee_min(equipement))
+                               temps_montee_min=temps_montee_min(equipement),
+                               facteur_seuils=(facteurs or {}).get(equipement, 1.0),
+                               neta=SITE.norme_neta(equipement))
         toutes_alertes += alertes
         tous_episodes += episodes(etats)
         tous_etats += etats
@@ -334,5 +382,28 @@ def expliquer_episodes(episodes_alerte, etats, lot_b, modeles):
             contexte=contexte, duree_s=fort["secondes"] - episode["debut"],
             contributions=contributions, entrees=ENTREES,
             action_specifique=SITE.action_specifique(equipement))
-        resultat.append({**episode, **texte})
+        resultat.append({**episode, **texte, **cause_au_declenchement(etats, episode)})
     return resultat
+
+
+def cause_au_declenchement(etats, episode):
+    """Cause probable telle qu'on pouvait la connaître à l'ouverture de l'alerte (I-02).
+
+    Seules les mesures antérieures au déclenchement sont utilisées : juger la
+    cause avec la suite de l'épisode serait tricher.
+    """
+    from ia import causes
+
+    equipement = episode["equipement"]
+    passe = etats[(etats["equipement"] == equipement)
+                  & (etats["secondes"] <= episode["debut"])
+                  & (etats["secondes"] >= episode["debut"] - causes.FENETRE_MAX_S)]
+    if passe.empty:
+        return {}
+    passe = passe.iloc[::6]                   # une mesure par minute suffit à la forme
+    resultat = causes.classer(passe["secondes"].tolist(), passe["ecart"].tolist(),
+                              SITE.fiche(equipement), temps_montee_min(equipement))
+    if not resultat:
+        return {}
+    return {"cause_type": resultat["type"], "cause": resultat["libelle"],
+            "cause_probabilite": resultat["probabilite"]}

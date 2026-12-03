@@ -103,6 +103,96 @@ python3 outils/verifier_chaine.py        # 21 contrôles : connecteur → IA →
 
 Les rapports sont écrits dans `resultats/`.
 
+## Version 2 : comptes, gestion des alarmes, preuves, messages, boîtier
+
+Le détail, les référentiels et les critères d'acceptation sont dans le
+« Cahier des améliorations v2 » (document partagé). Résumé de l'usage :
+
+```bash
+# Super-administrateur : en ligne de commande seulement (phrase sans écho, puis
+# activation immédiate de l'application d'authentification et codes de secours)
+./venv/bin/python outils/comptes.py creer william --nom "William" --role superadmin --telephone "+237 6…"
+# Compte d'urgence (« bris de glace ») : codes de secours à imprimer et sceller
+./venv/bin/python outils/comptes.py creer urgence --nom "Bris de glace" --role superadmin --urgence
+./venv/bin/python outils/comptes.py double-auth william   # téléphone perdu ou changé
+./venv/bin/python outils/comptes.py audit                 # vérifie le journal et affiche le sceau
+
+# Boîtier du site (détection et alarme vocale sans internet)
+python -m boitier.service
+```
+
+Le super-administrateur a sa propre console (vue de sécurité, comptes et rôles,
+sessions, journal d'audit, journaux des services, réglages, accès d'urgence,
+santé) et ne voit pas l'exploitation : pour traiter les alertes, il garde un
+compte ordinaire. Administrateurs et super-administrateur se connectent avec
+phrase de passe et code TOTP ; toute action sensible exige de reconfirmer
+l'identité. Fondements : `api/systeme.py`, `api/totp.py`, `api/autorisation.py`.
+
+| Domaine | Ce qui existe | Où |
+|---|---|---|
+| Comptes et droits (A-06) | phrases de passe scrypt, sessions, droits vérifiés par le serveur, refus par défaut | `api/comptes.py`, `api/autorisation.py` |
+| Journal d'audit (A-06) | chaîne d'empreintes, clé HMAC facultative, sceau | `api/audit.py`, Administration › Journal d'audit |
+| Gestion des alarmes (A-01, A-02, A-12) | mise en sommeil, maintenance, permis de feu, inondations, indicateurs ISA-18.2 | `alertes/moteur.py`, `alertes/performance.py` |
+| Seuils conformes (I-01) | seuils par zone tirés d'un objectif de fausses alertes | `ia/seuils.py`, `objectif_fausses_alertes_semaine_zone` dans le fichier de site |
+| Cause probable (I-02) | rapprochement de signatures, « indéterminée » sous 40 % | `ia/causes.py` |
+| NETA (I-03) | écart entre phases à charge égale, règle des 40 % | `ia/detection.py` |
+| Dérive (I-04) | Page-Hinkley et fenêtres, alerte « modèle à revoir » | `ia/derive.py` |
+| Questions de l'IA (I-05) | 3 par semaine par défaut, réponse en un geste | `ia/questions.py`, tableau de bord |
+| Émissivité (I-06) | correction et « mesure peu fiable » | `ia/emissivite.py`, champs `surface`, `emissivite` du site |
+| Assistant (I-07) | extraits sourcés ; génératif sur réglage explicite | `ia/assistant.py`, fiche équipement |
+| Preuves (A-03, A-05, A-07, A-11) | capture recadrée, relecture, bons, rapport d'incident figé, thermographie | `api/images.py`, `alertes/interventions.py`, `api/rapports_html.py` |
+| Messages (A-04, A-10) | SMS Orange ou agrégateur, WhatsApp, réponse « OK A-0012 » | `alertes/expedition.py`, `alertes/abonnements.py` |
+| Boîtier (A-08, A-09) | file SQLite, relais ordonné, dédoublonnage, alarme FR/EN | `boitier/` |
+
+Réglages : voir `.env.exemple`. Tout service payant (SMS, WhatsApp, IA
+générative) reste désactivé tant qu'il n'est pas configuré ; les messages sont
+alors écrits dans `journaux/messages.log`.
+
+**Attention au déploiement** : les écrans exigent désormais un compte. Créez
+l'administrateur avant de mettre la nouvelle version en ligne, ou réglez
+`CONSULTATION_LIBRE=1` pour garder la lecture libre (les actions exigent
+toujours un compte).
+
+## SFPP : plateforme prédictive multigrandeurs (alignement sur le document SFPP)
+
+Le paquet `sfpp/` aligne SASI sur le document « Architecture technique de SFPP ».
+SASI y apporte la messagerie, la base, les comptes, les alertes, les bons et
+l'interface ; `sfpp/` ajoute les niveaux 0 à 6 multigrandeurs :
+
+| Niveau | Module | Contenu |
+|---|---|---|
+| 0 Jumeau numérique | `sfpp/jumeau.py`, `sfpp/simulink.py` | TGBT, moteur avec roulement et transmission, silo ; défauts, perturbations (C4), inflammations ; import Simulink (.csv, .mat) |
+| 1 Instrumentation | `sites/sfpp_pilote.json`, `sfpp/grandeurs.py` | PT100, caméra thermique, courant et tension par phase, accéléromètre, vitesse, CO, humidité, câbles thermométriques, fumée |
+| 2 Acquisition | `sfpp/acquisition/` | Modbus TCP/RTU, modules ADAM-6017, OPC UA, MQTT ; vibration traitée au boîtier (quatre bandes, kurtosis) ; contrôle NTP ; file persistante |
+| 3 Prétraitement | `sfpp/pretraitement.py` | nettoyage, synchronisation, moyennes 1/5/15 min, pentes, déséquilibre, énergie par bande, écart au normal, historique des alarmes, normalisation |
+| 4 IA | `sfpp/modeles/` | autoencodeur en ligne (PyTorch), Adaptive Random Forest (River), LSTM (PyTorch) ; références Isolation Forest, XGBoost, Hoeffding Adaptive Tree ; dérive ADWIN |
+| 5 Risque | `sfpp/fusion.py`, `sfpp/moteur.py` | R(t) = w₁A + w₂C + w₃T, P5/P15/P30 calibrées, incertitude, confiance, scénario probable, action |
+| 6 Hypervision, GMAO | `sfpp/service.py`, `sfpp/gmao.py`, écran « Risque incendie », Grafana, Node-RED | niveaux transmis aux alertes SASI, étiquetage C0–C4, GMAO (webhook, Odoo) |
+
+Installation (en plus de `requirements.txt`) :
+
+    ./venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+    ./venv/bin/pip install -r requirements-sfpp.txt
+
+Protocole de validation complet sur le jumeau (environ 11 minutes) :
+
+    ./venv/bin/python lancer_sfpp.py --en-service          # 10 campagnes × 30 jours
+    ./venv/bin/python lancer_sfpp.py --campagnes 5 --jours 14   # essai rapide (2 min)
+
+Rapport : `resultats/rapport_sfpp01.md`. Services :
+
+    SASI_SITE=sfpp_pilote ./venv/bin/python -m sfpp.service                 # central
+    SASI_SITE=sfpp_pilote ./venv/bin/python -m sfpp.acquisition.passerelle  # boîtier
+    docker compose --profile sfpp up -d       # moteur SFPP et Grafana (127.0.0.1:3000)
+
+Grafana et Node-RED n'ont aucune route publique : tunnel SSH
+(`ssh -L 3000:127.0.0.1:3000 serveur`). Rôle de base en lecture seule :
+`config/grafana/lecteur.sql`. La GMAO se règle par `SASI_GMAO` (voir `.env.exemple`).
+
+Les poids entraînés (`modeles/sfpp01_sfpp/*.pkl`, 11 Mo) ne sont pas versionnés :
+`lancer_sfpp.py` les reproduit à l'identique (graines fixées). Ce sont des
+fichiers pickle : n'en charger que de produits par ce programme.
+
 ## Valeurs normales et seuils
 
 Les plages et les seuils du site pilote viennent du document « Valeur normale et

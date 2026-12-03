@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 
+import JournalSuspensions from '../composants/JournalSuspensions.jsx';
+import Onglets from '../composants/Onglets.jsx';
 import Panneau from '../composants/Panneau.jsx';
+import PerformanceAlertes from './PerformanceAlertes.jsx';
+import Thermographie from './Thermographie.jsx';
 import { useDonnees } from '../services/donnees.jsx';
 import { pourcentage } from '../services/format.js';
 import {
@@ -92,13 +96,33 @@ function BarresParZone({ lignes }) {
   );
 }
 
-export default function Rapports() {
+const ONGLETS = [
+  { clef: 'semaine', libelle: 'Bilan de la semaine' },
+  { clef: 'performance', libelle: 'Performance des alertes' },
+  { clef: 'thermographie', libelle: 'Thermographie' },
+  { clef: 'suspensions', libelle: 'Suspensions' },
+];
+
+export default function Rapports({ id }) {
+  const [onglet, setOnglet] = useState(ONGLETS.some((o) => o.clef === id) ? id : 'semaine');
+  return (
+    <div className="ecran ecran-rapport">
+      <Onglets onglets={ONGLETS} actif={onglet} surChangement={setOnglet} />
+      {onglet === 'performance' && <PerformanceAlertes />}
+      {onglet === 'thermographie' && <Thermographie />}
+      {onglet === 'semaine' && <BilanSemaine />}
+      {onglet === 'suspensions' && <JournalSuspensions />}
+    </div>
+  );
+}
+
+function BilanSemaine() {
   const D = useDonnees();
   const r = D.rapport;
 
   if (!r || !r.alertes) {
     return (
-      <div className="ecran">
+      <div>
         <h1>Rapports</h1>
         <EmptyState title="Aucune alerte sur la période" tone="ok">
           Le rapport reste utile : la surveillance a fonctionné et les équipements
@@ -111,7 +135,7 @@ export default function Rapports() {
   const variation = r.alertes - (r.alertesPrecedentes || 0);
 
   return (
-    <div className="ecran ecran-rapport">
+    <div>
       <h1>
         Rapports
         <span className="titre-compte">{r.periode}</span>

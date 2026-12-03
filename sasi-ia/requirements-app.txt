@@ -5,3 +5,5 @@ fastapi>=0.115          # serveur de l'application
 uvicorn[standard]>=0.32 # exécution du serveur
 pydantic>=2.9           # vérification des données reçues
 bcrypt>=4.2             # empreintes des mots de passe
+# Facultatif — assistant génératif (I-07), seulement si SASI_ASSISTANT_GENERATIF=1 :
+# anthropic>=1.0

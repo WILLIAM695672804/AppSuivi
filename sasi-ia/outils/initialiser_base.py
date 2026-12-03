@@ -107,6 +107,22 @@ def verser(site, adresse):
                 (nom_groupe, identifiant))
             groupes += 1
         comptes["groupe_jumeaux"] = groupes
+
+        # Capteurs multigrandeurs (sites SFPP) : un par grandeur mesurée.
+        capteurs = 0
+        for identifiant in site.liste():
+            for c in site.equipements[identifiant].get("capteurs", []):
+                curseur.execute(
+                    "INSERT INTO capteur (id, equipement, grandeur, unite, type, protocole,"
+                    " adresse, frequence_hz) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
+                    " ON CONFLICT (id) DO UPDATE SET equipement = EXCLUDED.equipement,"
+                    " grandeur = EXCLUDED.grandeur, unite = EXCLUDED.unite,"
+                    " type = EXCLUDED.type, protocole = EXCLUDED.protocole,"
+                    " adresse = EXCLUDED.adresse, frequence_hz = EXCLUDED.frequence_hz",
+                    (c["id"], identifiant, c["grandeur"], c["unite"], c.get("type"),
+                     c.get("protocole"), c.get("adresse"), c.get("frequence_hz")))
+                capteurs += 1
+        comptes["capteur"] = capteurs
         connexion.commit()
     return comptes
 

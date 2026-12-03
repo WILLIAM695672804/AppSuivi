@@ -161,19 +161,25 @@ def _executer(travail, nom_site, lot_normal, lot_essai):
         travail.avancer("calibrage")
         calibrages = chaine.calibrer_par_equipement(lot_a, modeles)
         travail.noter(f"{len(calibrages)} équipements calibrés")
+        seuils = chaine.calibrer_seuils(lot_a, modeles, calibrages)
+        tenus = sum(1 for f in seuils.values() if f["statut"] == "tenu")
+        travail.noter(f"Seuils conformes : objectif {site.objectif_fausses_alertes():g} "
+                      f"fausse(s) alerte(s) par semaine et par zone, tenu dans "
+                      f"{tenus}/{len(seuils)} zone(s)")
 
         travail.avancer("enregistrement")
         cible = modeles_en_service.enregistrer(
             site, modeles, calibrages, chaine.ENTREES, erreurs,
             en_service=False, periode=periode, mesures=mesures,
-            retours=bilan["total"])
+            retours=bilan["total"], seuils=seuils)
         version = cible.name
         travail.noter(f"Version {version} enregistrée (pas encore en service)")
 
         travail.avancer("evaluation")
         try:
             lot_b = chaine.ajouter_entrees(chaine.charger_lot(lot_essai, pas_secondes=10))
-            episodes, depart, etats = chaine.detecter(lot_b, modeles, calibrages)
+            episodes, depart, etats = chaine.detecter(
+                lot_b, modeles, calibrages, facteurs=chaine.facteurs_par_equipement(seuils))
             resultat_evaluation = evaluation.evaluer_episodes(
                 episodes, chaine.fenetres_journal(depart, lot_essai))
             travail.noter(

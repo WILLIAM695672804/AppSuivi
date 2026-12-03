@@ -133,7 +133,7 @@ def mettre_en_service(site, version):
 
 
 def enregistrer(site, modeles, calibrages, entrees, erreurs=None, en_service=True,
-                periode=None, mesures=None, evaluation=None, retours=0):
+                periode=None, mesures=None, evaluation=None, retours=0, seuils=None):
     """Écrit une nouvelle version des modèles, et la met en service si demandé."""
     version = prochaine_version(site)
     cible = dossier_versions(site) / version
@@ -154,6 +154,8 @@ def enregistrer(site, modeles, calibrages, entrees, erreurs=None, en_service=Tru
         "familles": familles,
         "erreurs": erreurs or {},
         "calibrages": calibrages,
+        # seuils par zone, tirés de l'objectif de fausses alertes (I-01)
+        "seuils": seuils or {},
     }, ensure_ascii=False, indent=2), encoding="utf-8")
 
     erreurs = erreurs or {}
@@ -207,6 +209,14 @@ class ModeleEnService:
 
     def _ligne(self, valeurs):
         return [[float(valeurs.get(nom, 0.0)) for nom in self.entrees]]
+
+
+def charger_seuils(site):
+    """Seuils par zone du modèle en service ; {} si la version n'en a pas."""
+    fiche = dossier(site) / "modeles.json"
+    if not fiche.exists():
+        return {}
+    return json.loads(fiche.read_text(encoding="utf-8")).get("seuils", {}) or {}
 
 
 def charger(site):

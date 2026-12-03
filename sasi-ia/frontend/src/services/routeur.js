@@ -10,6 +10,10 @@ export const ROUTES = {
   alerte: { titre: 'Fiche d’alerte', parent: 'alertes' },
   equipements: { titre: 'Équipements', parent: null },
   equipement: { titre: 'Fiche équipement', parent: 'equipements' },
+  risque: { titre: 'Risque incendie', parent: null },
+  interventions: { titre: 'Bons d’intervention', parent: null },
+  assistant: { titre: 'Assistant de diagnostic', parent: null },
+  permis: { titre: 'Permis de feu', parent: null },
   rapports: { titre: 'Rapports', parent: null },
   administration: { titre: 'Administration', parent: null },
 };

@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import Panneau from '../../composants/Panneau.jsx';
 import { useDonnees } from '../../services/donnees.jsx';
 import { abonnements as abonnementsExemple, utilisateurs as utilisateursExemple }
   from '../../services/donneesUtilisateurs.js';
-import { ROLES } from '../../services/session.js';
+import { peut, ROLES, ROLES_PRIVILEGIES } from '../../services/session.js';
 import {
   Button, Checkbox, DataTable, Dialog, EmptyState, Field, LEVEL_LABEL, LevelBadge,
   NIVEAUX, Select, TextInput,
@@ -12,29 +12,101 @@ import {
 
 const HEURES = Array.from({ length: 25 }, (_, i) => i);
 
+const NOUVEAU = { identifiant: '', nom: '', role: 'technicien', telephone: '', phrase: '' };
+
+// L'administrateur gère les comptes ordinaires ; les comptes privilégiés relèvent
+// du super-administrateur (le serveur refuse de toute façon).
+const ROLES_ORDINAIRES = Object.entries(ROLES).filter(([clef]) => !ROLES_PRIVILEGIES.includes(clef));
+
 export default function Utilisateurs() {
   const D = useDonnees();
-  const [utilisateurs, setUtilisateurs] = useState(utilisateursExemple);
+  const serveur = D.mode === 'serveur';
+  const [utilisateurs, setUtilisateurs] = useState(serveur ? [] : utilisateursExemple);
   const [abonnements, setAbonnements] = useState(abonnementsExemple);
   const [modifie, setModifie] = useState(null);
   const [aDesactiver, setADesactiver] = useState(null);
   const [brouillon, setBrouillon] = useState({});
+  const [nouveau, setNouveau] = useState(null);
+  const [aReinitialiser, setAReinitialiser] = useState(null);
+  const [phrase, setPhrase] = useState('');
+  const [message, setMessage] = useState(null);
+
+  const recharger = () => D.utilisateurs?.()
+    .then(setUtilisateurs)
+    .catch((souci) => setMessage(souci.message));
+  useEffect(() => { if (serveur) recharger(); }, [serveur]);
+
+  // Abonnements du serveur : les champs y sont nommés à la manière de Python.
+  useEffect(() => {
+    if (!serveur || !D.abonnements) return;
+    D.abonnements().then((liste) => setAbonnements((liste || []).map((a) => ({
+      id: a.id, utilisateur: a.utilisateur, zone: a.zone, niveauMin: a.niveau_min,
+      heureDebut: a.heure_debut, heureFin: a.heure_fin, ordre: a.ordre,
+      canaux: a.canaux || ['sms'] })))).catch((souci) => setMessage(souci.message));
+  }, [serveur]);
+
+  const enregistrerAbonnements = () => executer(() => D.enregistrerAbonnements(
+    abonnements.map((a) => ({ utilisateur: a.utilisateur, zone: a.zone || null,
+      niveau_min: a.niveauMin, heure_debut: a.heureDebut, heure_fin: a.heureFin,
+      ordre: a.ordre, canaux: a.canaux || ['sms'] }))), () => {})
+    .then((fait) => { if (fait) setMessage('Abonnements enregistrés : ils valent dès la prochaine alerte.'); });
+
+  const ajouterAbonnement = () => setAbonnements([...abonnements, {
+    id: Date.now(), utilisateur: utilisateurs[0]?.identifiant, zone: null,
+    niveauMin: 'inspection', heureDebut: 0, heureFin: 24, ordre: 1, canaux: ['sms'] }]);
+
+  // Toute écriture passe par le serveur, qui vérifie le droit « comptes » ; en
+  // démonstration, la modification reste locale.
+  const executer = async (operation, local) => {
+    setMessage(null);
+    if (!serveur) { local(); return true; }
+    try {
+      await operation();
+      await recharger();
+      return true;
+    } catch (souci) {
+      setMessage(souci.message || String(souci));
+      return false;
+    }
+  };
 
   const ouvrir = (utilisateur) => {
     setModifie(utilisateur);
     setBrouillon({ ...utilisateur });
   };
 
-  const enregistrer = () => {
-    setUtilisateurs(utilisateurs.map(
-      (u) => (u.identifiant === modifie.identifiant ? { ...u, ...brouillon } : u)));
-    setModifie(null);
+  const enregistrer = async () => {
+    const changements = { nom: brouillon.nom, role: brouillon.role,
+      telephone: brouillon.telephone || '', actif: Boolean(brouillon.actif) };
+    const fait = await executer(
+      () => D.modifierUtilisateur(modifie.identifiant, changements),
+      () => setUtilisateurs(utilisateurs.map(
+        (u) => (u.identifiant === modifie.identifiant ? { ...u, ...brouillon } : u))));
+    if (fait) setModifie(null);
   };
 
-  const desactiver = () => {
-    setUtilisateurs(utilisateurs.map(
-      (u) => (u.identifiant === aDesactiver.identifiant ? { ...u, actif: false } : u)));
-    setADesactiver(null);
+  const desactiver = async () => {
+    const fait = await executer(
+      () => D.modifierUtilisateur(aDesactiver.identifiant, { actif: false }),
+      () => setUtilisateurs(utilisateurs.map(
+        (u) => (u.identifiant === aDesactiver.identifiant ? { ...u, actif: false } : u))));
+    if (fait) setADesactiver(null);
+  };
+
+  const creer = async () => {
+    const fait = await executer(() => D.creerUtilisateur(nouveau),
+      () => setUtilisateurs([...utilisateurs, { ...nouveau, actif: true, phrase: undefined }]));
+    if (fait) setNouveau(null);
+  };
+
+  const reinitialiser = async () => {
+    const fait = await executer(
+      () => D.reinitialiserPhrase(aReinitialiser.identifiant, phrase), () => {});
+    if (fait) {
+      setAReinitialiser(null);
+      setPhrase('');
+      setMessage('Phrase de passe changée : les sessions de ce compte sont fermées.');
+    }
   };
 
   const modifierAbonnement = (id, champ, valeur) => setAbonnements(abonnements.map(
@@ -46,6 +118,12 @@ export default function Utilisateurs() {
   return (
     <div className="onglet-contenu">
       <Panneau titre="Utilisateurs" complement={`${utilisateurs.length} comptes`}>
+        {message && <p className="note" role="status">{message}</p>}
+        <div className="cellule-actions">
+          <Button variant="secondary" size="sm" onClick={() => setNouveau({ ...NOUVEAU })}>
+            Créer un compte
+          </Button>
+        </div>
         <DataTable
           rowKey="identifiant"
           rows={utilisateurs}
@@ -64,6 +142,9 @@ export default function Utilisateurs() {
                 </span>
               ) },
             { key: 'actions', label: '', width: 200, render: (u) => (
+              ROLES_PRIVILEGIES.includes(u.role) && !peut(D.session, 'comptes_privilegies') ? (
+                <span className="cellule-douce">géré par le super-administrateur</span>
+              ) : (
               <div className="cellule-actions">
                 <Button size="sm" variant="quiet"
                   onClick={(e) => { e.stopPropagation(); ouvrir(u); }}>Modifier</Button>
@@ -73,8 +154,14 @@ export default function Utilisateurs() {
                     Désactiver
                   </Button>
                 )}
+                {serveur && (
+                  <Button size="sm" variant="quiet"
+                    onClick={(e) => { e.stopPropagation(); setAReinitialiser(u); }}>
+                    Phrase de passe
+                  </Button>
+                )}
               </div>
-            ) },
+              )) },
           ]}
         />
       </Panneau>
@@ -115,15 +202,40 @@ export default function Utilisateurs() {
                   </Select>
                 </div>
               ) },
-              { key: 'ordre', label: 'Ordre', width: 90, numeric: true, align: 'right' },
+              { key: 'ordre', label: 'Ordre', width: 110, render: (a) => (
+                <Select value={String(a.ordre)}
+                  onChange={(e) => modifierAbonnement(a.id, 'ordre', Number(e.target.value))}>
+                  {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+                </Select>
+              ) },
+              { key: 'canaux', label: 'Canaux', width: 200, render: (a) => (
+                <div className="cellule-actions">
+                  {['sms', 'whatsapp'].map((canal) => (
+                    <Checkbox key={canal} label={canal === 'sms' ? 'SMS' : 'WhatsApp'}
+                      checked={(a.canaux || ['sms']).includes(canal)}
+                      onChange={(e) => modifierAbonnement(a.id, 'canaux', e.target.checked
+                        ? [...new Set([...(a.canaux || []), canal])]
+                        : (a.canaux || []).filter((c) => c !== canal))} />
+                  ))}
+                </div>
+              ) },
               { key: 'niveau', label: 'Aperçu', width: 150,
                 render: (a) => <LevelBadge level={a.niveauMin} size="sm" /> },
             ]}
           />
         )}
+        <div className="cellule-actions">
+          <Button size="sm" variant="quiet" onClick={ajouterAbonnement}>Ajouter</Button>
+          {serveur && (
+            <Button size="sm" variant="secondary" onClick={enregistrerAbonnements}>
+              Enregistrer les abonnements
+            </Button>
+          )}
+        </div>
         <p className="note">
           Une alerte d’inspection ou d’urgence non prise en charge en 10 minutes part
           à la personne d’ordre suivant, puis au responsable sécurité à 20 minutes.
+          Chacun peut la prendre en charge en répondant « OK » suivi du numéro de l’alerte.
         </p>
       </Panneau>
 
@@ -142,7 +254,7 @@ export default function Utilisateurs() {
         <Field label="Rôle" required>
           <Select value={brouillon.role || 'technicien'}
             onChange={(e) => setBrouillon({ ...brouillon, role: e.target.value })}>
-            {Object.entries(ROLES).map(([clef, valeur]) => (
+            {ROLES_ORDINAIRES.map(([clef, valeur]) => (
               <option key={clef} value={clef}>{valeur.libelle}</option>
             ))}
           </Select>
@@ -156,6 +268,57 @@ export default function Utilisateurs() {
           checked={Boolean(brouillon.actif)}
           onChange={(e) => setBrouillon({ ...brouillon, actif: e.target.checked })}
         />
+      </Dialog>
+
+      <Dialog
+        open={Boolean(nouveau)}
+        title="Créer un compte"
+        confirmLabel="Créer"
+        cancelLabel="Annuler"
+        confirmDisabled={!nouveau?.identifiant || !nouveau?.nom || !nouveau?.phrase}
+        onCancel={() => setNouveau(null)}
+        onConfirm={creer}
+      >
+        <Field label="Identifiant" required hint="Minuscules, chiffres, « . _ - ».">
+          <TextInput value={nouveau?.identifiant || ''}
+            onChange={(e) => setNouveau({ ...nouveau, identifiant: e.target.value })} />
+        </Field>
+        <Field label="Nom affiché" required>
+          <TextInput value={nouveau?.nom || ''}
+            onChange={(e) => setNouveau({ ...nouveau, nom: e.target.value })} />
+        </Field>
+        <Field label="Rôle" required>
+          <Select value={nouveau?.role || 'technicien'}
+            onChange={(e) => setNouveau({ ...nouveau, role: e.target.value })}>
+            {ROLES_ORDINAIRES.map(([clef, valeur]) => (
+              <option key={clef} value={clef}>{valeur.libelle}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Téléphone" hint="Pour les SMS d’inspection et d’urgence.">
+          <TextInput value={nouveau?.telephone || ''}
+            onChange={(e) => setNouveau({ ...nouveau, telephone: e.target.value })} />
+        </Field>
+        <Field label="Phrase de passe provisoire" required
+          hint="15 caractères au moins ; quatre mots faciles à retenir conviennent.">
+          <TextInput type="password" autoComplete="new-password" value={nouveau?.phrase || ''}
+            onChange={(e) => setNouveau({ ...nouveau, phrase: e.target.value })} />
+        </Field>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(aReinitialiser)}
+        title={aReinitialiser ? `Nouvelle phrase de passe pour ${aReinitialiser.nom}` : ''}
+        confirmLabel="Changer"
+        cancelLabel="Annuler"
+        confirmDisabled={phrase.length < 15}
+        onCancel={() => { setAReinitialiser(null); setPhrase(''); }}
+        onConfirm={reinitialiser}
+      >
+        <Field label="Nouvelle phrase de passe" required hint="15 caractères au moins.">
+          <TextInput type="password" autoComplete="new-password" value={phrase}
+            onChange={(e) => setPhrase(e.target.value)} />
+        </Field>
       </Dialog>
 
       <Dialog

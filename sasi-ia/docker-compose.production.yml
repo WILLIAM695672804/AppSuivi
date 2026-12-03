@@ -28,12 +28,43 @@ x-python: &python
     SASI_MQTT_UTILISATEUR: ${MQTT_UTILISATEUR:?définissez MQTT_UTILISATEUR dans .env}
     SASI_MQTT_MOT_DE_PASSE: ${MQTT_MOT_DE_PASSE:?définissez MQTT_MOT_DE_PASSE dans .env}
     SASI_BASE: postgresql://sasi:${MOT_DE_PASSE_BASE:?définissez MOT_DE_PASSE_BASE dans .env}@base:5432/sasi
+    # Derrière Caddy : l'adresse du client vient de X-Forwarded-For (journal d'audit).
+    SASI_PROXY_DE_CONFIANCE: "1"
+    # Clé du journal d'audit : sans elle, une chaîne recalculée resterait valide.
+    SASI_AUDIT_CLE: ${AUDIT_CLE:-}
+    # Liaison GMAO (sfpp/gmao.py) : journal, webhook ou odoo
+    SASI_GMAO: ${SASI_GMAO:-journal}
+    SASI_GMAO_URL: ${SASI_GMAO_URL:-}
+    SASI_GMAO_JETON: ${SASI_GMAO_JETON:-}
+    SASI_GMAO_BASE: ${SASI_GMAO_BASE:-}
+    SASI_GMAO_UTILISATEUR: ${SASI_GMAO_UTILISATEUR:-}
+    # Lecture des écrans sans compte ; les actions exigent toujours un compte.
+    SASI_CONSULTATION_LIBRE: ${CONSULTATION_LIBRE:-0}
+    # Messages (A-04, A-10) : sans réglage, tout est seulement journalisé.
+    SASI_SMS_FOURNISSEUR: ${SASI_SMS_FOURNISSEUR:-journal}
+    SASI_ORANGE_ID: ${SASI_ORANGE_ID:-}
+    SASI_ORANGE_SECRET: ${SASI_ORANGE_SECRET:-}
+    SASI_ORANGE_EXPEDITEUR: ${SASI_ORANGE_EXPEDITEUR:-}
+    SASI_SMS_HTTP_URL: ${SASI_SMS_HTTP_URL:-}
+    SASI_SMS_HTTP_JETON: ${SASI_SMS_HTTP_JETON:-}
+    SASI_WHATSAPP_JETON: ${SASI_WHATSAPP_JETON:-}
+    SASI_WHATSAPP_NUMERO_ID: ${SASI_WHATSAPP_NUMERO_ID:-}
+    SASI_WHATSAPP_MODELE: ${SASI_WHATSAPP_MODELE:-alerte_sasi}
+    SASI_WHATSAPP_VERIFICATION: ${SASI_WHATSAPP_VERIFICATION:-}
+    SASI_WHATSAPP_SECRET_APPLI: ${SASI_WHATSAPP_SECRET_APPLI:-}
+    SASI_WEBHOOK_SECRET: ${SASI_WEBHOOK_SECRET:-}
+    SASI_ADRESSE_PUBLIQUE: ${SASI_ADRESSE_PUBLIQUE:-}
+    SASI_CAPTURES_JOURS: ${SASI_CAPTURES_JOURS:-90}
+    SASI_ASSISTANT_GENERATIF: ${SASI_ASSISTANT_GENERATIF:-0}
   networks: [interne]
   volumes: &volumes_travail
     - modeles:/app/modeles
     - retours:/app/retours
     - resultats:/app/resultats
     - donnees:/app/donnees
+    - comptes:/app/comptes        # comptes et empreintes : hors de l'image, hors de Git
+    - journaux:/app/journaux      # journal d'audit chaîné
+    - preuves:/app/preuves        # captures thermiques et rapports d'incident figés
   depends_on:
     base: {condition: service_healthy}
     mosquitto: {condition: service_started}
@@ -99,6 +130,45 @@ services:
     # Les SMS demandent le modem 4G, qui est sur le site, non sur le serveur :
     # en ligne, l'escalade s'arrête aux notifications de l'application.
 
+  sfpp:                           # moteur prédictif SFPP (multigrandeurs) : P5, P15, P30
+    <<: *python
+    build:
+      context: .
+      dockerfile: config/Dockerfile.sfpp
+    command: python -m sfpp.service
+    profiles: ["sfpp"]            # docker compose --profile sfpp up -d
+
+  grafana:                        # hypervision : séries et prédictions (lecture seule)
+    # Publié sur l'adresse locale de l'hôte seulement : ssh -L 3000:127.0.0.1:3000 serveur
+    image: grafana/grafana-oss:11.3.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # vide : Grafana impose de changer « admin » à la première connexion
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_MOT_DE_PASSE:-}
+      GRAFANA_BASE_MOT_DE_PASSE: ${GRAFANA_BASE_MOT_DE_PASSE:-}
+      POSTGRES_DB: ${POSTGRES_DB:-sasi}
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/tableaux:/var/lib/grafana/tableaux:ro
+    depends_on:
+      base: {condition: service_healthy}
+    restart: unless-stopped
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [interne]
+    profiles: ["sfpp"]
+
+  nodered:                        # flux d'automatisation (exemple : risque → GMAO, sirène)
+    image: nodered/node-red:4.0
+    volumes:
+      - ./config/nodered/flux_sfpp.json:/data/flows.json
+    depends_on:
+      mosquitto: {condition: service_started}
+    restart: unless-stopped
+    ports: ["127.0.0.1:1880:1880"]  # adresse locale seulement : tunnel SSH
+    networks: [interne]
+    profiles: ["nodered"]
+
   jumeau:                         # mesures de démonstration, en attendant le vrai
     <<: *python
     command: python -u outils/direct.py ${SASI_SITE:-brasserie} --panne ${PERIODE_PANNE_S:-900}
@@ -118,3 +188,6 @@ volumes:
   retours:
   resultats:
   donnees:
+  comptes:
+  journaux:
+  preuves:

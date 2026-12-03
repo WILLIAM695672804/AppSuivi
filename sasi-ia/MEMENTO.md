@@ -87,6 +87,17 @@ Le compte est toujours `sasi`, le mot de passe est dans `.env` et n'est demandé
 
 `.env` n'est jamais suivi par Git, et le dépôt est public.
 
+## Super-administrateur
+
+| Commande | Rôle |
+|---|---|
+| `sasi exec -it api python outils/comptes.py creer william --nom "William" --role superadmin --telephone "+237 6…"` | créer le maître du système (phrase, puis code du téléphone) |
+| `sasi exec -it api python outils/comptes.py creer urgence --nom "Bris de glace" --role superadmin --urgence` | compte d'urgence : imprimer et sceller ses codes |
+| `sasi exec -it api python outils/comptes.py double-auth william` | téléphone perdu ou changé |
+| `grep AUDIT_CLE .env` | la clé de scellement du journal doit être renseignée |
+
+La console s'ouvre en se connectant avec ce compte ; il n'a pas accès aux alertes.
+
 ## Remettre un mot de passe sur l'interface
 
 1. `nano config/proxy/sites/sasi.caddy` — décommenter le bloc `basic_auth` voulu : sur tout le site, ou sur les seules requêtes qui modifient.

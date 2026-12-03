@@ -18,6 +18,7 @@ SUJET_NIVEAUX = "sasi/{site}/interne/niveaux"
 SUJET_COMMANDES = "sasi/{site}/commandes"
 SUJET_ALERTES = "sasi/{site}/alertes"
 SUJET_ETATS = "sasi/{site}/niveaux"
+SUJET_SUSPENSIONS = "sasi/{site}/suspensions"
 PERIODE_CONTROLE_S = 30
 
 
@@ -28,7 +29,8 @@ class ServiceAlertes:
         self.moteur = moteur or MoteurAlertes()
         self.publier = publier or (lambda sujet, message: None)
         self.depot = depot
-        self.envoyer_sms = envoyer_sms or (lambda destinataire, texte: True)
+        # envoyer_sms(destinataire_logique, texte, alerte=…, zone=…) ; voir alertes/expedition.py
+        self.envoyer_sms = envoyer_sms or (lambda destinataire, texte, **_: True)
         self.niveaux = {equipement: "normal" for equipement in site.liste()}
         # Ce que les équipes constatent redescend vers l'IA : une alerte clôturée
         # « non justifiée » devient une période de fonctionnement normal à apprendre.
@@ -48,10 +50,19 @@ class ServiceAlertes:
                        "risque_horizon_min": fiche.get("risque_horizon_min"),
                        "risque_minutes_avant_seuil": fiche.get("risque_minutes_avant_seuil"),
                        "risque_seuil": fiche.get("risque_seuil"),
-                       "risque_raison": fiche.get("risque_raison")}
+                       "risque_raison": fiche.get("risque_raison"),
+                       # cause probable (I-02), norme NETA (I-03), fiabilité (I-06)
+                       "cause": fiche.get("cause"),
+                       "cause_probabilite": fiche.get("cause_probabilite"),
+                       "causes": fiche.get("causes"),
+                       "action_cause": fiche.get("action_cause"),
+                       "neta": fiche.get("neta"),
+                       "mesure_fiable": fiche.get("mesure_fiable", True),
+                       "fiabilite": fiche.get("fiabilite")}
 
         envois = self.moteur.signaler(equipement, niveau, fiche.get("secondes", time.time()),
-                                      explication)
+                                      explication,
+                                      seuil_fixe_depasse=fiche.get("seuil_fixe") == "urgence")
         self._diffuser(equipement, envois, explication)
         return envois
 
@@ -83,18 +94,29 @@ class ServiceAlertes:
         self.publier(SUJET_ETATS.format(site=self.site.identifiant),
                      json.dumps({"niveaux": self.niveaux}))
         for envoi in envois:
-            if envoi["canal"] == "sms":
+            if envoi["canal"] == "sms" and envoi.get("motif") == "inondation":
+                envoi["reussie"] = bool(self.envoyer_sms(envoi["destinataire"], (
+                    "SASI INONDATION D'ALERTES — plus de 10 alertes en 10 minutes. "
+                    "Consultez la liste des alertes ; les SMS individuels sont suspendus, "
+                    "sauf urgence."), niveau="urgence", zone=None))
+            elif envoi["canal"] == "sms":
                 texte = self._texte_sms(equipement, explication)
-                envoi["reussie"] = bool(self.envoyer_sms(envoi["destinataire"], texte))
+                envoi["reussie"] = bool(self.envoyer_sms(
+                    envoi["destinataire"], texte, alerte=alerte.resume() if alerte else None,
+                    zone=self.site.zone(equipement) if equipement in self.site.equipements
+                    else None))
             self._conserver("notification", lambda: self.depot.enregistrer_alerte_technique(
                 {"type": "notification", "message": json.dumps(envoi),
                  "horodatage": None, "camera": None}))
 
     def _texte_sms(self, equipement, explication):
+        """Message court : niveau, équipement, écart, et comment prendre en charge (A-04)."""
+        from alertes.expedition import texte_alerte
         alerte = self.moteur.ouvertes.get(equipement)
-        niveau = alerte.niveau.upper() if alerte else "ALERTE"
         nom = self.site.nom_equipement(equipement)
-        return f"SASI {niveau} — {nom} ({equipement}). {explication.get('raison', '')}"[:300]
+        if alerte is None:
+            return f"SASI ALERTE — {nom} ({equipement})."
+        return texte_alerte(alerte.resume(), nom, os.environ.get("SASI_ADRESSE_PUBLIQUE", ""))
 
     # ---------- commandes venues de l'application ----------
     def traiter_commande(self, fiche):
@@ -115,13 +137,14 @@ class ServiceAlertes:
         elif action == "cloturer":
             try:
                 alerte = self.moteur.cloturer(equipement, maintenant, par,
-                                              fiche.get("constat"), fiche.get("justifiee"))
+                                              fiche.get("constat"), fiche.get("justifiee"),
+                                              fiche.get("cause_constatee"))
             except ValueError as erreur:
                 self.publier(SUJET_ALERTES.format(site=self.site.identifiant),
                              json.dumps({"erreur": str(erreur), "equipement": equipement}))
                 return None
-        elif action == "maintenance":
-            self.moteur.mettre_en_maintenance(equipement, bool(fiche.get("en_maintenance", True)))
+        elif action in ("maintenance", "sommeil", "permis_feu", "lever"):
+            self._suspendre(action, fiche, maintenant, par)
             return None
         else:
             return None
@@ -143,6 +166,36 @@ class ServiceAlertes:
                             lambda: self.depot.enregistrer_intervention(alerte))
         return alerte
 
+    def _suspendre(self, action, fiche, maintenant, par):
+        """Maintenance, mise en sommeil, permis de feu, levée (A-02, A-12)."""
+        try:
+            if action == "lever":
+                self.moteur.lever(fiche.get("reference") or fiche.get("equipement"),
+                                  maintenant, par)
+            elif action == "maintenance" and not fiche.get("en_maintenance", True):
+                self.moteur.mettre_en_maintenance(fiche["equipement"], False, maintenant, par)
+            else:
+                equipements = fiche.get("equipements") or [fiche.get("equipement")]
+                self.moteur.suspendre(equipements, action, maintenant, par,
+                                      fiche.get("motif") or "Maintenance",
+                                      fiche.get("duree_s"), fiche.get("reference"))
+        except ValueError as erreur:
+            self.publier(SUJET_ALERTES.format(site=self.site.identifiant),
+                         json.dumps({"erreur": str(erreur), "equipement": fiche.get("equipement")}))
+        self.publier_suspensions(maintenant)
+        for equipement in (fiche.get("equipements") or [fiche.get("equipement")]):
+            alerte = self.moteur.ouvertes.get(equipement)
+            if alerte is not None:
+                self.publier(SUJET_ALERTES.format(site=self.site.identifiant),
+                             json.dumps(alerte.resume()))
+
+    def publier_suspensions(self, maintenant=None):
+        maintenant = time.time() if maintenant is None else maintenant
+        self.publier(SUJET_SUSPENSIONS.format(site=self.site.identifiant), json.dumps({
+            "actives": self.moteur.suspensions_actives(maintenant),
+            "journal": self.moteur.journal_suspensions[-200:],
+            "inondation": self.moteur.inondation}))
+
     def _enregistrer_retour(self, alerte, fiche):
         """Transforme la réponse « alerte justifiée ? » en leçon pour l'IA."""
         if self.retours is None:
@@ -153,7 +206,8 @@ class ServiceAlertes:
         try:
             if fiche.get("justifiee"):
                 return self.retours.ajouter_confirme(alerte.equipement, debut, fin,
-                                                     motif, par, alerte.identifiant)
+                                                     motif, par, alerte.identifiant,
+                                                     fiche.get("cause_constatee"))
             return self.retours.ajouter_fausse_alerte(alerte.equipement, debut, fin,
                                                       motif, par, alerte.identifiant)
         except (ValueError, OSError) as souci:      # un retour raté ne bloque pas la clôture
@@ -161,11 +215,22 @@ class ServiceAlertes:
             return None
 
     def controler(self, maintenant=None):
-        envois = self.moteur.controler(maintenant if maintenant is not None else time.time())
+        maintenant = maintenant if maintenant is not None else time.time()
+        avant = len(self.moteur.suspensions)
+        inondation = self.moteur.inondation
+        envois = self.moteur.controler(maintenant)
+        if len(self.moteur.suspensions) != avant or self.moteur.inondation is not inondation:
+            self.publier_suspensions(maintenant)       # échéance ou fin d'inondation
         for envoi in envois:
             if envoi["canal"] == "sms":
-                envoi["reussie"] = bool(self.envoyer_sms(envoi["destinataire"],
-                                                         f"SASI — relance {envoi['alerte']}"))
+                alerte = next((a for a in self.moteur.ouvertes.values()
+                               if a.identifiant == envoi["alerte"]), None)
+                nom = self.site.nom_equipement(alerte.equipement) if alerte else ""
+                texte = (f"SASI RELANCE — {envoi['alerte']} {nom} non pris en charge. "
+                         f"Répondez OK {envoi['alerte']} pour le prendre en charge.")
+                envoi["reussie"] = bool(self.envoyer_sms(
+                    envoi["destinataire"], texte, alerte=alerte.resume() if alerte else None,
+                    zone=self.site.zone(alerte.equipement) if alerte else None))
         return envois
 
 
@@ -193,7 +258,7 @@ def principal():
     service = ServiceAlertes(site, moteur=MoteurAlertes(premier_numero=premier),
                              depot=depot,
                              publier=lambda sujet, msg: client.publish(sujet, msg, qos=1),
-                             envoyer_sms=envoyer_sms_gammu)
+                             envoyer_sms=expediteur_du_site().envoyer_en_arriere_plan)
     print(f"Retours du terrain : {service.retours.resume()['total']} déjà enregistrés")
 
     def a_la_connexion(client, donnees, drapeaux, code, proprietes=None):
@@ -222,20 +287,29 @@ def principal():
         client.loop_stop()
 
 
-def envoyer_sms_gammu(destinataire, texte):
-    """Envoi d'un SMS par le modem 4G (Gammu), sans passer par Internet.
+def expediteur_du_site():
+    """Expéditeur réel : abonnements et comptes relus à chaque envoi, image figée jointe.
 
-    Le numéro exact de chaque destinataire viendra de la table « abonnement ».
-    Tant qu'aucun modem n'est branché, l'envoi est seulement affiché.
+    Les fichiers sont relus à chaque message : un abonnement modifié dans
+    l'application vaut dès l'alerte suivante, sans redémarrer le service.
     """
-    numero = os.environ.get("SASI_SMS_" + destinataire.upper())
-    if not numero:
-        print(f"[SMS simulé → {destinataire}] {texte}")
-        return True
-    import subprocess
-    resultat = subprocess.run(["gammu", "sendsms", "TEXT", numero, "-text", texte],
-                              capture_output=True, text=True)
-    return resultat.returncode == 0
+    from pathlib import Path
+
+    from alertes.abonnements import RegistreAbonnements, destinataires
+    from alertes.expedition import Expediteur
+    from api.comptes import Comptes
+
+    captures = Path(os.environ.get("SASI_PREUVES", Path(__file__).resolve().parents[1]
+                                   / "preuves")) / "captures"
+
+    def annuaire(destinataire, niveau, zone):
+        return destinataires(destinataire, niveau, zone, RegistreAbonnements().tous(), Comptes())
+
+    def image_de(identifiant):
+        chemin = captures / f"{identifiant}.png"
+        return chemin.read_bytes() if identifiant and chemin.exists() else None
+
+    return Expediteur(annuaire, image_de=image_de)
 
 
 if __name__ == "__main__":

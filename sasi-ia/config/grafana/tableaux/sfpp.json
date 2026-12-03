@@ -1,0 +1,227 @@
+{
+ "uid": "sasi-sfpp",
+ "title": "SFPP — risque incendie et grandeurs",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "refresh": "1m",
+ "tags": [
+  "sasi",
+  "sfpp"
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "equipement",
+    "label": "Équipement",
+    "type": "query",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "sasi-timescaledb"
+    },
+    "query": "SELECT DISTINCT equipement FROM capteur ORDER BY 1",
+    "refresh": 1
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "timeseries",
+   "title": "Probabilité de départ de feu (5, 15, 30 min)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "sasi-timescaledb"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT horodatage AS time, p5 AS \"5 min\", p15 AS \"15 min\", p30 AS \"30 min\" FROM prediction_risque WHERE equipement = '$equipement' AND $__timeFilter(horodatage) ORDER BY 1",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "sasi-timescaledb"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 2,
+   "type": "timeseries",
+   "title": "Score de risque R(t) et composantes",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "sasi-timescaledb"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT horodatage AS time, risque AS \"R(t)\", score_anomalie / (1 + score_anomalie) AS \"A (ramené)\", derive AS \"T(t)\" FROM prediction_risque WHERE equipement = '$equipement' AND $__timeFilter(horodatage) ORDER BY 1",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "sasi-timescaledb"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 3,
+   "type": "timeseries",
+   "title": "Températures",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "sasi-timescaledb"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT $__timeGroupAlias(horodatage, 1m), grandeur AS metric, avg(valeur) AS valeur FROM mesure_grandeur WHERE equipement = '$equipement' AND grandeur LIKE 'temperature%' AND $__timeFilter(horodatage) GROUP BY 1, 2 ORDER BY 1",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "sasi-timescaledb"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius"
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 4,
+   "type": "timeseries",
+   "title": "Courant et vibration",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "sasi-timescaledb"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT $__timeGroupAlias(horodatage, 1m), grandeur AS metric, avg(valeur) AS valeur FROM mesure_grandeur WHERE equipement = '$equipement' AND (grandeur LIKE 'courant%' OR grandeur = 'vibration_rms') AND $__timeFilter(horodatage) GROUP BY 1, 2 ORDER BY 1",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "sasi-timescaledb"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 5,
+   "type": "timeseries",
+   "title": "Gaz et humidité",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "sasi-timescaledb"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "SELECT $__timeGroupAlias(horodatage, 1m), grandeur AS metric, avg(valeur) AS valeur FROM mesure_grandeur WHERE equipement = '$equipement' AND grandeur IN ('co', 'gaz', 'humidite', 'fumee') AND $__timeFilter(horodatage) GROUP BY 1, 2 ORDER BY 1",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "sasi-timescaledb"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 6,
+   "type": "table",
+   "title": "Dernière prédiction",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "sasi-timescaledb"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT horodatage AS \"Instant\", classe AS \"Classe\", round(p30::numeric * 100, 1) AS \"P30 (%)\", scenario AS \"Scénario\", confiance AS \"Confiance\", action AS \"Action\" FROM prediction_risque WHERE equipement = '$equipement' ORDER BY horodatage DESC LIMIT 10",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "sasi-timescaledb"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {}
+  }
+ ]
+}

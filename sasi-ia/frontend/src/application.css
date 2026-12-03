@@ -417,3 +417,75 @@ main { padding: var(--space-4) var(--space-6) var(--space-8) 0; }
   display: grid;
   gap: 6px;
 }
+
+/* ---------------------------------------------------------------- lot 1 et 2 */
+.sceau { font-family: var(--font-mono, monospace); font-size: 12px; white-space: pre-wrap;
+  background: var(--surface-sunken, transparent); padding: 8px; border-radius: 6px; }
+.liste-cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 4px 16px; max-height: 280px; overflow: auto; }
+.statut-indicateur { font-weight: 600; }
+.statut-conforme { color: var(--niveau-normal-texte, inherit); }
+.statut-à-surveiller { color: var(--niveau-surveillance-texte, inherit); }
+.statut-hors-cible { color: var(--niveau-urgence-texte, inherit); }
+.question-ia { border-left: 3px solid var(--niveau-information-texte, currentColor);
+  padding: 4px 0 8px 12px; margin-bottom: 8px; }
+.cause-probable { margin-bottom: 12px; }
+.image-thermique img { max-width: 100%; border-radius: 6px; display: block; }
+.bon { border-bottom: 1px solid var(--border-subtle, #ddd); padding: 4px 0 8px; margin-bottom: 8px; }
+.reponse-assistant { margin-top: 12px; }
+
+/* ---------------------------------------------------------------- SFPP : risque incendie */
+.au-dessus-seuil { color: var(--niveau-urgence-texte, var(--ink)); }
+.classe-risque { font-family: var(--font-mono); font-size: 0.875rem; }
+.classe-risque.niveau-urgence { color: var(--niveau-urgence-texte, var(--ink)); font-weight: 600; }
+.classe-risque.niveau-inspection { color: var(--niveau-inspection-texte, var(--ink)); font-weight: 600; }
+.classe-risque.niveau-surveillance { color: var(--niveau-surveillance-texte, var(--ink)); }
+.courbe-risque { width: 100%; height: 120px; background: var(--surface-100);
+  border: 1px solid var(--border); border-radius: var(--radius-md); }
+.courbe-trace { stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.courbe-seuil { stroke: var(--niveau-urgence-texte, var(--ink-muted)); stroke-dasharray: 6 4;
+  stroke-width: 1; vector-effect: non-scaling-stroke; }
+.details-risque { display: grid; grid-template-columns: minmax(10rem, auto) 1fr;
+  gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-3); }
+.details-risque dt { color: var(--ink-muted); }
+.details-risque dd { margin: 0; }
+.rapport-brut { white-space: pre-wrap; font-family: var(--font-mono); font-size: 0.8125rem;
+  max-height: 32rem; overflow: auto; background: var(--surface-100); padding: var(--space-3);
+  border-radius: var(--radius-md); }
+@media (max-width: 640px) {
+  .details-risque { grid-template-columns: 1fr; }
+}
+
+/* ---------------------------------------------------------------- console système */
+.console-etiquette { margin: calc(-1 * var(--space-3)) 0 0; color: var(--technique-texte);
+  font: 600 13px/18px var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; }
+.liste-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
+  gap: var(--space-3); }
+.point-securite { display: flex; justify-content: space-between; align-items: flex-start;
+  gap: var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  background: var(--technique-fond); border-left: 3px dashed var(--technique-solide); }
+.point-securite strong { color: var(--technique-texte); }
+.point-securite .note { margin: var(--space-1) 0 0; color: var(--ink-muted); }
+.action-sensible { color: var(--technique-texte); font-weight: 600; }
+.journal-service { margin: var(--space-3) 0 0; padding: var(--space-4); max-height: 60vh;
+  overflow: auto; background: var(--surface-300); border-radius: var(--radius-md);
+  font: 400 12.5px/19px var(--font-mono); white-space: pre-wrap; word-break: break-word; }
+.proprietes-texte dd { font-family: var(--font-sans); text-align: left; }
+.etapes { margin: 0 0 var(--space-3); padding-left: var(--space-5); display: flex;
+  flex-direction: column; gap: var(--space-2); font-size: 15px; }
+.etapes code, .note code { font: 400 13px/18px var(--font-mono); background: var(--surface-300);
+  padding: 1px var(--space-1); border-radius: var(--radius-sm, 4px); word-break: break-all; }
+.activation { max-width: 560px; }
+.cle-totp { margin: var(--space-2) 0 var(--space-3); }
+.cle-totp-valeur { font-size: 17px !important; letter-spacing: 0.06em; user-select: all; }
+.codes-secours { list-style: none; margin: var(--space-2) 0 var(--space-3); padding: var(--space-4);
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-5);
+  background: var(--surface-300); border-radius: var(--radius-md);
+  font: 500 16px/22px var(--font-mono); user-select: all; }
+.case-simple { display: flex; gap: var(--space-2); align-items: center; margin-bottom: var(--space-3);
+  font-size: 15px; }
+@media (max-width: 760px) {
+  .application.console-systeme { grid-template-columns: 1fr; }
+  .console-systeme .menu { position: static; height: auto; }
+  .point-securite { flex-direction: column; }
+}

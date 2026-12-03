@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 
 import EnAttente from '../composants/EnAttente.jsx';
 import Panneau from '../composants/Panneau.jsx';
+import PanneauAssistant from '../composants/PanneauAssistant.jsx';
+import PanneauSuspension from '../composants/PanneauSuspension.jsx';
 import ReglageSeuils from '../composants/ReglageSeuils.jsx';
 import { useDonnees, useSerie } from '../services/donnees.jsx';
 import { date, duree, signe } from '../services/format.js';
-import { peut } from '../services/session.js';
 import {
   Button, Dialog, EmptyState, Field, LevelBadge, Select, StatCard, StatusBanner,
   TemperatureChart, Textarea, formatTemperature,
@@ -153,9 +154,7 @@ export default function FicheEquipement({ id, aller }) {
               <Button variant="primary" onClick={() => aller('suivi')}>
                 Ouvrir le suivi des températures
               </Button>
-              {peut(D.session, 'maintenance') && (
-                <Button variant="secondary">Mettre en maintenance</Button>
-              )}
+              <PanneauSuspension equipement={eq} />
               <Button variant="quiet" onClick={() => setSignalement(true)}>
                 Signaler un échauffement non détecté
               </Button>
@@ -164,6 +163,8 @@ export default function FicheEquipement({ id, aller }) {
           </Panneau>
         </div>
       </div>
+
+      <PanneauAssistant equipement={eq} />
 
       <Dialog
         open={signalement}

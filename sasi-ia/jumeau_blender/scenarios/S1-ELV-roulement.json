@@ -1,0 +1,40 @@
+{
+  "id": "S1-ELV-roulement",
+  "titre": "Roulement de tête usé sur l'élévateur à godets",
+  "resume": "Le roulement de l'arbre de tête de Z1-ELV-01 manque de graisse : la friction s'aggrave d'elle-même, la chaleur s'emballe en fin de poste de mouture.",
+  "zone": 1,
+  "debut": "2026-09-21T05:30:00Z",
+  "duree_min": 300,
+  "facteur": 60,
+  "graine": 101,
+  "pannes": [
+    {
+      "id_panne": "P-S1-01",
+      "equipement": "Z1-ELV-01",
+      "type": "friction_roulement",
+      "debut_min": 60,
+      "duree_min": 210,
+      "intensite": 3.0,
+      "description": "Roulement de tête sec : friction croissante (≈ intensité × heures^2,2 °C)"
+    }
+  ],
+  "animations": [
+    {"type": "vibration", "objet": "Z1-ELV-01", "debut_min": 120, "fin_min": 270, "amplitude_mm": 4},
+    {"type": "fumee", "objet": "Z1-ELV-01", "debut_min": 240, "fin_min": 270, "debit": 0.3}
+  ],
+  "solution": {
+    "niveau_attendu": "urgence",
+    "detection_max_min": 150,
+    "cause": "Usure ou défaut de lubrification du roulement de tête de l'élévateur à godets (Z1-ELV-01).",
+    "actions": [
+      "Arrêter l'élévateur et la vis d'alimentation en amont, consigner l'installation.",
+      "Contrôler le roulement de tête : jeu, graissage, état des joints.",
+      "Regraisser ou remplacer le roulement ; vérifier l'alignement de l'arbre.",
+      "Inspecter la gaine pour un échauffement de poussière de malt (risque d'explosion ATEX)."
+    ],
+    "fausses_pistes": [
+      "Échauffement normal du démarrage de 6 h : il se stabilise en 35 min environ.",
+      "Hausse d'ambiance de l'après-midi : elle touche aussi Z1-VIS-01 et Z1-MOU-01, pas l'élévateur seul."
+    ]
+  }
+}

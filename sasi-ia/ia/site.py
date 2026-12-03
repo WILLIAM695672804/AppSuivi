@@ -126,6 +126,23 @@ class Site:
     def tous_les_jumeaux(self):
         return [e for groupe in self.groupes_jumeaux for e in groupe]
 
+    def objectif_fausses_alertes(self):
+        """Fausses alertes tolérées par semaine et par zone (I-01) ; 1 par défaut."""
+        valeur = self.donnees.get("objectif_fausses_alertes_semaine_zone", 1.0)
+        return float(valeur)
+
+    def fiche(self, identifiant):
+        """Fiche complète d'un équipement (surface, émissivité, norme…)."""
+        return self.equipements[identifiant]
+
+    def norme_neta(self, identifiant):
+        """L'équipement relève-t-il des critères électriques NETA (I-03) ?"""
+        from ia.detection import NETA_FAMILLES
+        fiche = self.equipements[identifiant]
+        if fiche.get("norme_neta") is not None:
+            return bool(fiche["norme_neta"])
+        return fiche["famille"] in NETA_FAMILLES and bool(self.jumeaux(identifiant))
+
     def resume(self):
         return (f"{self.nom} ({self.secteur}) : {len(self.equipements)} équipements, "
                 f"{len(self.zones)} zones, {len(self.familles)} familles")

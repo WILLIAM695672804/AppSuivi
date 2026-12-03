@@ -1,0 +1,12 @@
+# Moteur prédictif SFPP (multigrandeurs) — en plus de requirements.txt.
+#
+# PyTorch en version processeur seul (environ 200 Mo au lieu de 2 Go avec CUDA) :
+#     pip install torch --index-url https://download.pytorch.org/whl/cpu
+#     pip install -r requirements-sfpp.txt
+torch>=2.4                # autoencodeur et LSTM (modules A et C)
+river>=0.21               # Adaptive Random Forest, Hoeffding Adaptive Tree, ADWIN (module B, dérive)
+scikit-learn>=1.5         # Isolation Forest, calibration de la fusion
+xgboost>=2.0              # modèle de référence du tableau comparatif
+scipy>=1.11               # import Simulink (.mat), optimisation de la fusion monotone
+pymodbus>=3.6             # Modbus TCP/RTU, modules ADAM
+asyncua>=1.1              # OPC UA

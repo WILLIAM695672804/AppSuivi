@@ -1,7 +1,7 @@
 {
   "site": "SIM01",
-  "version": "v19",
-  "entraine_le": "2026-09-23T22:40:38",
+  "version": "v21",
+  "entraine_le": "2026-11-23T23:53:58",
   "entrees": [
     "charge_pct",
     "etat_marche",
@@ -26,39 +26,39 @@
   "erreurs": {
     "ARM": 0.280375984559557,
     "CHD": 0.41534711986611955,
-    "MOT": 0.27857843171529695,
+    "MOT": 0.27647676627351525,
     "POM": 0.29109357911474254,
     "RES": 0.4850269679719158
   },
   "calibrages": {
     "Z1-ELV-01": {
       "etabli": {
-        "biais": 0.0033237387243705285,
-        "dispersion": 1.2366180316160222
+        "biais": 0.003911714981782666,
+        "dispersion": 1.2031348770678694
       },
       "transitoire": {
-        "biais": 0.03788239310699382,
-        "dispersion": 3.1167848212308265
+        "biais": -0.0016160201252581885,
+        "dispersion": 3.039834114041474
       }
     },
     "Z1-MOU-01": {
       "etabli": {
-        "biais": -0.009035895521769532,
-        "dispersion": 1.1570537171804587
+        "biais": -0.009490736494150553,
+        "dispersion": 1.1594563389969883
       },
       "transitoire": {
-        "biais": -0.0740738592375898,
-        "dispersion": 1.7001117618452257
+        "biais": -0.06134578176541261,
+        "dispersion": 1.6417823701724332
       }
     },
     "Z1-VIS-01": {
       "etabli": {
-        "biais": -0.007990425256512168,
-        "dispersion": 1.3426883682417268
+        "biais": -0.005546302959636762,
+        "dispersion": 1.3259789357163654
       },
       "transitoire": {
-        "biais": 0.05985094377461664,
-        "dispersion": 3.045551435559875
+        "biais": 0.0391118326484019,
+        "dispersion": 2.6137317603897356
       }
     },
     "Z2-CHE-01": {
@@ -133,22 +133,22 @@
     },
     "Z5-CNV-01": {
       "etabli": {
-        "biais": -6.057067507825309e-05,
-        "dispersion": 1.05260239241436
+        "biais": 8.708595910178474e-05,
+        "dispersion": 1.061634024387045
       },
       "transitoire": {
-        "biais": -0.0010267304794329135,
-        "dispersion": 1.662234191401157
+        "biais": 0.007402732409568458,
+        "dispersion": 2.2039005025449954
       }
     },
     "Z5-ETQ-01": {
       "etabli": {
-        "biais": 0.003416025353978114,
-        "dispersion": 1.0467858090520963
+        "biais": 0.0021812952275865882,
+        "dispersion": 1.0667438281514956
       },
       "transitoire": {
-        "biais": 0.07525315410843803,
-        "dispersion": 1.4383560078958524
+        "biais": 0.07090461795393743,
+        "dispersion": 1.3458299005671932
       }
     },
     "Z5-PAS-01": {
@@ -200,6 +200,102 @@
         "biais": 0.0009204877357618102,
         "dispersion": 1.1150252246538637
       }
+    }
+  },
+  "seuils": {
+    "1": {
+      "surveillance": 1.5,
+      "facteur": 0.5,
+      "objectif_semaine": 1.0,
+      "taux_estime_semaine": 0.862,
+      "episodes_calibrage": 0,
+      "equipements": [
+        "Z1-ELV-01",
+        "Z1-MOU-01",
+        "Z1-VIS-01"
+      ],
+      "duree_jours": 9.0,
+      "statut": "tenu"
+    },
+    "2": {
+      "surveillance": 4.5,
+      "facteur": 1.5,
+      "objectif_semaine": 1.0,
+      "taux_estime_semaine": 0.862,
+      "episodes_calibrage": 6,
+      "equipements": [
+        "Z2-CHE-01"
+      ],
+      "duree_jours": 9.0,
+      "statut": "inatteignable"
+    },
+    "3": {
+      "surveillance": 2.081,
+      "facteur": 0.6936,
+      "objectif_semaine": 1.0,
+      "taux_estime_semaine": 0.862,
+      "episodes_calibrage": 3,
+      "equipements": [
+        "Z3-GFG-01",
+        "Z3-PTR-01"
+      ],
+      "duree_jours": 9.0,
+      "statut": "tenu"
+    },
+    "4": {
+      "surveillance": 4.5,
+      "facteur": 1.5,
+      "objectif_semaine": 1.0,
+      "taux_estime_semaine": 0.862,
+      "episodes_calibrage": 11,
+      "equipements": [
+        "Z4-ARM-01-A",
+        "Z4-ARM-01-B",
+        "Z4-ARM-01-C",
+        "Z4-CHV-01"
+      ],
+      "duree_jours": 9.0,
+      "statut": "inatteignable"
+    },
+    "5": {
+      "surveillance": 1.65,
+      "facteur": 0.5501,
+      "objectif_semaine": 1.0,
+      "taux_estime_semaine": 0.862,
+      "episodes_calibrage": 2,
+      "equipements": [
+        "Z5-CNV-01",
+        "Z5-ETQ-01",
+        "Z5-PAS-01"
+      ],
+      "duree_jours": 9.0,
+      "statut": "tenu"
+    },
+    "6": {
+      "surveillance": 1.599,
+      "facteur": 0.5329,
+      "objectif_semaine": 1.0,
+      "taux_estime_semaine": 0.862,
+      "episodes_calibrage": 6,
+      "equipements": [
+        "Z6-CUV-01",
+        "Z6-PCI-01",
+        "Z6-RES-01"
+      ],
+      "duree_jours": 9.0,
+      "statut": "tenu"
+    },
+    "7": {
+      "surveillance": 1.5,
+      "facteur": 0.5,
+      "objectif_semaine": 1.0,
+      "taux_estime_semaine": 0.862,
+      "episodes_calibrage": 1,
+      "equipements": [
+        "Z7-CMP-01"
+      ],
+      "duree_jours": 9.0,
+      "statut": "tenu"
     }
   }
 }

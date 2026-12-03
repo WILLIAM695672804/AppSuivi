@@ -3,23 +3,35 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import BarreHaute from './composants/BarreHaute.jsx';
+import ConfirmationIdentite from './composants/ConfirmationIdentite.jsx';
 import EnAttente from './composants/EnAttente.jsx';
 import LimiteErreur from './composants/LimiteErreur.jsx';
 import MenuLateral from './composants/MenuLateral.jsx';
+import ActivationDoubleAuth from './ecrans/ActivationDoubleAuth.jsx';
 import Administration from './ecrans/administration/index.jsx';
 import Connexion from './ecrans/Connexion.jsx';
 import FicheAlerte from './ecrans/FicheAlerte.jsx';
+import Assistant from './ecrans/Assistant.jsx';
 import FicheEquipement from './ecrans/FicheEquipement.jsx';
+import Interventions from './ecrans/Interventions.jsx';
 import ListeAlertes from './ecrans/ListeAlertes.jsx';
 import ListeEquipements from './ecrans/ListeEquipements.jsx';
 import NonTrouve from './ecrans/NonTrouve.jsx';
+import PermisFeu from './ecrans/PermisFeu.jsx';
 import Rapports from './ecrans/Rapports.jsx';
+import RisqueIncendie from './ecrans/RisqueIncendie.jsx';
 import SuiviTemperatures from './ecrans/SuiviTemperatures.jsx';
+import ConsoleSysteme from './ecrans/systeme/ConsoleSysteme.jsx';
 import TableauDeBord from './ecrans/TableauDeBord.jsx';
 import { FournisseurDonnees } from './services/donnees.jsx';
 import { ecrireAdresse, entreeMenu, lireAdresse, titrePage } from './services/routeur.js';
-import { chargerTout, choisirSource, convertirAlerte } from './services/service.js';
-import { fermerSession, lireSession, ouvrirSession } from './services/session.js';
+import {
+  chargerTout, choisirSource, convertirAlerte, SESSION_EXPIREE,
+} from './services/service.js';
+import {
+  connecterServeur, deconnecterServeur, estConsoleSysteme, fermerSession, lireSession,
+  ouvrirSession, sessionServeur, validerCode,
+} from './services/session.js';
 import { StatusBanner } from './systeme.js';
 
 const DELAI_AFFICHAGE_MS = 250;
@@ -31,6 +43,10 @@ const ECRANS = {
   alerte: FicheAlerte,
   equipements: ListeEquipements,
   equipement: FicheEquipement,
+  risque: RisqueIncendie,
+  interventions: Interventions,
+  assistant: Assistant,
+  permis: PermisFeu,
   rapports: Rapports,
   administration: Administration,
   introuvable: NonTrouve,
@@ -40,7 +56,11 @@ export default function App() {
   const depart = lireAdresse();
   const [ecran, setEcran] = useState(depart.ecran);
   const [cible, setCible] = useState(depart.cible);
-  const [session, setSession] = useState(() => lireSession());
+  // La source (serveur ou exemple) se choisit d'abord ; la session en dépend :
+  // compte réel avec le serveur, rôle choisi dans une liste en démonstration.
+  const [source, setSource] = useState(null);
+  const [session, setSession] = useState(null);
+  const [informationConnexion, setInformationConnexion] = useState(null);
   const [theme, setTheme] = useState(
     new URLSearchParams(window.location.search).get('theme') || 'light');
   const [donnees, setDonnees] = useState(null);
@@ -52,9 +72,12 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
+  // La console système et l'activation du second facteur nomment elles-mêmes l'onglet.
+  const ecranPropre = Boolean(session)
+    && (session.etape === 'inscription' || estConsoleSysteme(session));
   useEffect(() => {
-    document.title = titrePage(ecran, cible);
-  }, [ecran, cible]);
+    if (!ecranPropre) document.title = titrePage(ecran, cible);
+  }, [ecran, cible, ecranPropre]);
 
   // Le bouton « retour » du navigateur doit fonctionner.
   useEffect(() => {
@@ -80,13 +103,44 @@ export default function App() {
 
   useEffect(() => () => clearTimeout(attenteAffichage.current), []);
 
-  // Chargement des données : serveur si disponible, sinon exemple.
+  // Choix de la source, puis reprise de la session éventuelle.
   useEffect(() => {
-    if (!session) return undefined;
+    let vivant = true;
+    choisirSource().then(async (choisie) => {
+      if (!vivant) return;
+      if (choisie.mode === 'serveur') {
+        const reprise = await sessionServeur().catch(() => ({ absente: true }));
+        if (!vivant) return;
+        if (reprise.absente) setInformationConnexion(reprise);
+        else setSession(reprise);
+      } else {
+        setSession(lireSession());
+      }
+      setSource(choisie);
+    });
+    return () => { vivant = false; };
+  }, []);
+
+  // Session expirée ou fermée côté serveur : retour à l'écran de connexion.
+  useEffect(() => {
+    const surExpiration = () => {
+      setSession(null);
+      setDonnees(null);
+      setInformationConnexion({ detail: 'Session expirée : reconnectez-vous.' });
+    };
+    window.addEventListener(SESSION_EXPIREE, surExpiration);
+    return () => window.removeEventListener(SESSION_EXPIREE, surExpiration);
+  }, []);
+
+  // Chargement des données de la source choisie, une fois connecté. La console du
+  // super-administrateur et l'activation du second facteur n'en ont pas besoin.
+  const exploitation = Boolean(session) && session.etape !== 'inscription'
+    && !estConsoleSysteme(session);
+  useEffect(() => {
+    if (!exploitation || !source) return undefined;
     let vivant = true;
     let arreter = () => {};
-    choisirSource()
-      .then(chargerTout)
+    chargerTout(source)
       .then((chargees) => {
         if (!vivant) return;
         setDonnees(chargees);
@@ -102,6 +156,9 @@ export default function App() {
               chargees.alerteTechnique = message.alerte;
             }
             if (message.type === 'erreur') chargees.derniereErreur = message.message;
+            if (message.type === 'suspensions') {
+              chargees.appliquerSuspensions(message.actives, message.inondation);
+            }
             rafraichir();
           },
           (etat) => setLiaison(etat));
@@ -109,7 +166,7 @@ export default function App() {
       })
       .catch((e) => { if (vivant) setErreur(e.message || String(e)); });
     return () => { vivant = false; arreter(); };
-  }, [session, rafraichir]);
+  }, [exploitation, session, source, rafraichir]);
 
   const aller = useCallback((nom, identifiant = null) => {
     setEcran(nom);
@@ -118,9 +175,51 @@ export default function App() {
     window.scrollTo(0, 0);
   }, []);
 
-  if (!session) {
+  if (!source) {
     return (
-      <Connexion surConnexion={(nom, role) => setSession(ouvrirSession(nom, role))} />
+      <div className="application application-simple">
+        <EnAttente hauteur={200} libelle="Recherche du serveur…" />
+      </div>
+    );
+  }
+
+  const seDeconnecter = () => {
+    if (source.mode === 'serveur') deconnecterServeur();
+    else fermerSession();
+    setSession(null);
+    setDonnees(null);
+    setInformationConnexion(null);
+  };
+
+  if (!session) {
+    const surConnexion = source.mode === 'serveur'
+      ? async (identifiant, phrase) => {
+        const resultat = await connecterServeur(identifiant, phrase);
+        // compte privilégié : l'écran de connexion demande ensuite le code
+        if (resultat.etape === 'code') return resultat;
+        setSession(resultat);
+        return null;
+      }
+      : (nom, role) => setSession(ouvrirSession(nom, role));
+    return (
+      <Connexion mode={source.mode} information={informationConnexion}
+        surConnexion={surConnexion}
+        surCode={async (defi, code) => setSession(await validerCode(defi, code))} />
+    );
+  }
+
+  if (session.etape === 'inscription') {
+    return (
+      <ActivationDoubleAuth session={session} surActivee={setSession}
+        seDeconnecter={seDeconnecter} />
+    );
+  }
+
+  if (estConsoleSysteme(session)) {
+    return (
+      <ConsoleSysteme session={session} theme={theme}
+        basculerTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+        seDeconnecter={seDeconnecter} />
     );
   }
 
@@ -156,17 +255,24 @@ export default function App() {
             theme={theme}
             session={session}
             basculerTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-            seDeconnecter={() => { fermerSession(); setSession(null); setDonnees(null); }}
+            seDeconnecter={seDeconnecter}
           />
           {donnees.mode === 'exemple' && (
             <StatusBanner kind="demonstration" title="Mode démonstration">
               Le serveur n’est pas joignable : les écrans affichent des données d’exemple.
             </StatusBanner>
           )}
+          {donnees.derniereErreur && (
+            <StatusBanner kind="technique" title="Action refusée" actionLabel="Fermer"
+              onAction={() => { donnees.derniereErreur = null; rafraichir(); }}>
+              {donnees.derniereErreur}
+            </StatusBanner>
+          )}
           <LimiteErreur key={ecran + (cible || '')}>
             <Ecran id={cible} aller={aller} />
           </LimiteErreur>
         </main>
+        <ConfirmationIdentite />
       </div>
     </FournisseurDonnees>
   );

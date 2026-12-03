@@ -7,8 +7,30 @@
 // Les écrans appellent toujours les mêmes fonctions et ignorent laquelle sert.
 
 import { DonneesExemple as D_EXEMPLE } from './donneesExemple.js';
+import { utilisateurs as UTILISATEURS_EXEMPLE } from './donneesUtilisateurs.js';
 
 const DELAI_CONTROLE_MS = 2500;
+
+/** Événement émis quand le serveur ne reconnaît plus la session (expirée, fermée). */
+export const SESSION_EXPIREE = 'sasi:session-expiree';
+
+/**
+ * Événement émis quand le serveur exige de reconfirmer son identité (réponse 428)
+ * avant une action sensible. Le composant ConfirmationIdentite le prend en charge
+ * (preventDefault), demande phrase et code, puis résout ou rejette la promesse.
+ */
+export const CONFIRMATION_DEMANDEE = 'sasi:confirmation-demandee';
+
+export function demanderConfirmation() {
+  return new Promise((resoudre, rejeter) => {
+    const evenement = new CustomEvent(CONFIRMATION_DEMANDEE,
+      { cancelable: true, detail: { resoudre, rejeter } });
+    const personne = window.dispatchEvent(evenement);
+    if (personne) rejeter(new Error('Confirmez votre identité pour cette action.'));
+  });
+}
+
+const SERVEUR_NECESSAIRE = 'Mode démonstration : le serveur de l’application est nécessaire.';
 
 /** Fiche d'alerte du serveur → forme attendue par les écrans (temps en millisecondes). */
 export function convertirAlerte(a) {
@@ -27,6 +49,17 @@ export function convertirAlerte(a) {
     risqueMinutes: a.risque_minutes_avant_seuil ?? null,
     risqueSeuil: a.risque_seuil ?? null,
     risqueRaison: a.risque_raison ?? null,
+    // cause probable (I-02), norme NETA (I-03), fiabilité de la mesure (I-06)
+    cause: a.cause ?? null,
+    causeProbabilite: a.cause_probabilite ?? null,
+    causes: a.causes || [],
+    actionCause: a.action_cause ?? null,
+    causeConstatee: a.cause_constatee ?? null,
+    neta: a.neta ?? null,
+    mesureFiable: a.mesure_fiable ?? true,
+    fiabilite: a.fiabilite ?? null,
+    inondation: a.inondation ?? null,
+    compteRendu: a.compte_rendu ?? a.constat ?? null,
     // le serveur date en secondes et nomme la clé « secondes » ; les écrans
     // travaillent en millisecondes, sous le nom « t ».
     evenements: (a.evenements || []).map((e) => {
@@ -36,7 +69,65 @@ export function convertirAlerte(a) {
   };
 }
 
+// Classes d'étiquetage SFPP (document « Architecture technique de SFPP »).
+export const CLASSES_SFPP = {
+  C0: { libelle: 'Normal', definition: 'Aucun signe anormal' },
+  C1: { libelle: 'Anomalie', definition: 'Dérive physique détectée' },
+  C2: { libelle: 'Précurseur potentiel',
+    definition: 'Combinaison de dérives susceptible de conduire à un départ de feu' },
+  C3: { libelle: 'Événement confirmé', definition: 'Départ de feu ou inflammation documentée' },
+  C4: { libelle: 'Non-incendie / perturbation',
+    definition: 'Vapeur, poussière, charge variable, maintenance, etc.' },
+};
+
 // ------------------------------------------------------------------ exemple
+// Bons d'intervention de la démonstration : en mémoire seulement.
+const BONS_EXEMPLE = [];
+
+// Suspensions de la démonstration : gardées en mémoire, perdues au rechargement.
+const SUSPENSIONS_EXEMPLE = [];
+const JOURNAL_EXEMPLE = [];         // le plus récent d'abord, comme /api/suspensions
+let numeroExemple = 1;
+
+function terminerExemple(fiche) {
+  const trace = JOURNAL_EXEMPLE.find((j) => j.id === fiche.id);
+  if (trace && !trace.fin) trace.fin = Date.now() / 1000;
+}
+
+function suspendreExemple(type, equipements, motif, dureeMin, par) {
+  const maintenant = Date.now() / 1000;
+  const prefixe = { sommeil: 'S', permis_feu: 'P', maintenance: 'M' }[type];
+  const fiche = { id: `${prefixe}-${String(numeroExemple++).padStart(4, '0')}`, type,
+    equipements, motif, par, debut: maintenant, fin_prevue: maintenant + dureeMin * 60 };
+  for (let i = SUSPENSIONS_EXEMPLE.length - 1; i >= 0; i -= 1) {
+    const autre = SUSPENSIONS_EXEMPLE[i];
+    autre.equipements = autre.equipements.filter((e) => !equipements.includes(e));
+    if (autre.equipements.length === 0) {
+      terminerExemple(autre);
+      SUSPENSIONS_EXEMPLE.splice(i, 1);
+    }
+  }
+  SUSPENSIONS_EXEMPLE.push(fiche);
+  JOURNAL_EXEMPLE.unshift({ ...fiche, equipements: [...equipements], fin: null, levee_par: null });
+  return fiche;
+}
+
+function leverExemple(cible) {
+  for (let i = SUSPENSIONS_EXEMPLE.length - 1; i >= 0; i -= 1) {
+    const fiche = SUSPENSIONS_EXEMPLE[i];
+    if (fiche.id === cible) {
+      terminerExemple(fiche);
+      SUSPENSIONS_EXEMPLE.splice(i, 1);
+    } else {
+      fiche.equipements = fiche.equipements.filter((e) => e !== cible);
+      if (fiche.equipements.length === 0) {
+        terminerExemple(fiche);
+        SUSPENSIONS_EXEMPLE.splice(i, 1);
+      }
+    }
+  }
+}
+
 export const SourceExemple = {
   mode: 'exemple',
   async site() {
@@ -53,9 +144,75 @@ export const SourceExemple = {
   async serie(equipement, options) { return D_EXEMPLE.serie(equipement, options); },
   async action() { return { simule: true }; },
   async modele() { return D_EXEMPLE.modele; },
-  async signalerManque() {
-    throw new Error('Mode démonstration : le serveur de l’application est nécessaire.');
+  async signalerManque() { throw new Error(SERVEUR_NECESSAIRE); },
+  async utilisateurs() { return UTILISATEURS_EXEMPLE; },
+  async creerUtilisateur() { throw new Error(SERVEUR_NECESSAIRE); },
+  async modifierUtilisateur() { throw new Error(SERVEUR_NECESSAIRE); },
+  async reinitialiserPhrase() { throw new Error(SERVEUR_NECESSAIRE); },
+  async audit() { return []; },
+  async verifierAudit() { throw new Error(SERVEUR_NECESSAIRE); },
+  async suspensions() {
+    return { actives: [...SUSPENSIONS_EXEMPLE], journal: [...JOURNAL_EXEMPLE], inondation: null };
   },
+  async changerPhrase() { throw new Error(SERVEUR_NECESSAIRE); },
+  async sfppRisque() { return { actif: false, equipements: {}, classes: CLASSES_SFPP, horizons: [5, 15, 30] }; },
+  async sfppHistorique() { return []; },
+  async sfppModele() { return { versions: [], en_service: null, rapport: null, gmao: 'journal' }; },
+  async sfppEtiquettes() { return []; },
+  async etiqueter() { throw new Error(SERVEUR_NECESSAIRE); },
+  async alertesTechniques() {
+    return D_EXEMPLE.alerteTechnique ? [D_EXEMPLE.alerteTechnique] : [];
+  },
+  async mettreEnSommeil(equipement, motif, dureeMin, par) {
+    return suspendreExemple('sommeil', [equipement], motif, dureeMin, par);
+  },
+  async leverSommeil(equipement) { leverExemple(equipement); return {}; },
+  async maintenance(equipement, actif, motif = 'Maintenance', dureeMin = 1440, par) {
+    if (actif) return suspendreExemple('maintenance', [equipement], motif, dureeMin, par);
+    leverExemple(equipement);
+    return {};
+  },
+  async permisFeu({ equipements, motif, responsable, duree_min: dureeMin }, par) {
+    const fiche = suspendreExemple('permis_feu', equipements,
+      responsable ? `${motif} — responsable : ${responsable}` : motif, dureeMin, par);
+    return { reference: fiche.id, equipements, fin_prevue: fiche.fin_prevue };
+  },
+  async clorePermis(reference) { leverExemple(reference); return {}; },
+  async performance() { return D_EXEMPLE.performance || null; },
+  async questions() { return { ouvertes: [], recentes: [], budget: 3, posees_cette_semaine: 0 }; },
+  async repondreQuestion() { throw new Error(SERVEUR_NECESSAIRE); },
+  async causes() { return { signatures: {}, par_famille: {}, froid: [] }; },
+  async abonnements() { return null; },
+  async assistant() { throw new Error(SERVEUR_NECESSAIRE); },
+  async enregistrerAbonnements() { throw new Error(SERVEUR_NECESSAIRE); },
+  async interventions(alerte) {
+    return BONS_EXEMPLE.filter((b) => !alerte || b.alerte === alerte);
+  },
+  async creerIntervention(equipement, corps, alerte, par) {
+    if (BONS_EXEMPLE.some((b) => b.alerte === alerte?.id
+      && ['ouvert', 'en_cours'].includes(b.statut))) {
+      throw new Error('Un bon est déjà ouvert pour cette alerte.');
+    }
+    const bon = { id: `BI-${String(BONS_EXEMPLE.length + 1).padStart(4, '0')}`,
+      alerte: alerte?.id, equipement, statut: 'ouvert', cree_par: par,
+      cree_le: Date.now() / 1000, assigne_a: corps.assigne_a || null, consigne: corps.consigne,
+      travaux: '', pieces: '', journal: [] };
+    BONS_EXEMPLE.push(bon);
+    return bon;
+  },
+  async modifierIntervention(identifiant, corps) {
+    const bon = BONS_EXEMPLE.find((b) => b.id === identifiant);
+    if (corps.statut === 'termine' && !(corps.travaux || bon.travaux)) {
+      throw new Error('Un bon terminé doit décrire les travaux réalisés.');
+    }
+    Object.assign(bon, corps);
+    return bon;
+  },
+  async relecture() { return null; },
+  urlImage() { return null; },
+  urlRapport() { return null; },
+  urlThermographie() { return null; },
+  async thermographie() { return null; },
   async travail() { return null; },
   async inspection() { return D_EXEMPLE.inspection; },
   async situations() { return D_EXEMPLE.situations; },
@@ -75,22 +232,45 @@ export const SourceExemple = {
 };
 
 // ------------------------------------------------------------------ serveur
-export function SourceServeur(base = '') {
-  async function lire(chemin) {
-    const reponse = await fetch(base + chemin);
-    if (!reponse.ok) throw new Error(`${chemin} : ${reponse.status}`);
-    return reponse.json();
-  }
+/** Message lisible d'une réponse refusée : le « detail » du serveur, sinon le code. */
+async function motifDuRefus(reponse) {
+  const texte = await reponse.text();
+  try {
+    const corps = JSON.parse(texte);
+    if (typeof corps.detail === 'string') return corps.detail;
+    if (Array.isArray(corps.detail)) return corps.detail.map((d) => d.msg).join(' ; ');
+  } catch (erreur) { /* texte brut */ }
+  return texte || String(reponse.status);
+}
 
-  async function envoyer(chemin, corps) {
-    const reponse = await fetch(base + chemin, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(corps || {}),
-    });
-    if (!reponse.ok) throw new Error((await reponse.text()) || String(reponse.status));
-    return reponse.json();
+/**
+ * Appel au serveur, commun à tous les écrans. Une action sensible refusée en 428
+ * déclenche la reconfirmation de l'identité, puis est rejouée une seule fois.
+ */
+export async function appelerServeur(methode, chemin, corps, { base = '', brut = false,
+  dejaConfirme = false } = {}) {
+  const options = { method: methode, credentials: 'same-origin' };
+  if (corps !== undefined) {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(corps);
   }
+  const reponse = await fetch(base + chemin, options);
+  if (reponse.status === 401) {
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIREE));
+  }
+  if (reponse.status === 428 && !dejaConfirme) {
+    await demanderConfirmation();
+    return appelerServeur(methode, chemin, corps, { base, brut, dejaConfirme: true });
+  }
+  if (!reponse.ok) throw new Error(await motifDuRefus(reponse));
+  return brut ? reponse : reponse.json();
+}
+
+export function SourceServeur(base = '') {
+  const appeler = (methode, chemin, corps) => appelerServeur(methode, chemin, corps, { base });
+
+  const lire = (chemin) => appeler('GET', chemin);
+  const envoyer = (chemin, corps) => appeler('POST', chemin, corps || {});
 
   return {
     mode: 'serveur',
@@ -162,13 +342,75 @@ export function SourceServeur(base = '') {
     },
 
     async action(equipement, nom, corps) {
-      const reponse = await fetch(`${base}/api/alertes/${equipement}/${nom}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(corps || {}),
-      });
-      if (!reponse.ok) throw new Error(await reponse.text());
-      return reponse.json();
+      return envoyer(`/api/alertes/${equipement}/${nom}`, corps);
+    },
+
+    async utilisateurs() { return lire('/api/utilisateurs'); },
+    async creerUtilisateur(fiche) { return envoyer('/api/utilisateurs', fiche); },
+    async modifierUtilisateur(identifiant, changements) {
+      return appeler('PATCH', `/api/utilisateurs/${encodeURIComponent(identifiant)}`, changements);
+    },
+    async reinitialiserPhrase(identifiant, phrase) {
+      return envoyer(`/api/utilisateurs/${encodeURIComponent(identifiant)}/phrase`, { phrase });
+    },
+    async audit(nombre = 200) { return lire(`/api/audit?nombre=${nombre}`); },
+    async verifierAudit() { return lire('/api/audit/verification'); },
+    async suspensions() { return lire('/api/suspensions'); },
+    async changerPhrase(ancienne, phrase) {
+      return envoyer('/api/session/phrase', { ancienne, phrase });
+    },
+    async alertesTechniques() { return lire('/api/alertes/techniques'); },
+    async sfppRisque() { return lire('/api/sfpp/risque'); },
+    async sfppHistorique(equipement, heures = 6) {
+      return lire(`/api/sfpp/equipements/${encodeURIComponent(equipement)}/risque?heures=${heures}`);
+    },
+    async sfppModele() { return lire('/api/sfpp/modele'); },
+    async sfppEtiquettes(equipement) {
+      return lire(`/api/sfpp/etiquettes${equipement ? `?equipement=${encodeURIComponent(equipement)}` : ''}`);
+    },
+    async etiqueter(corps) { return envoyer('/api/sfpp/etiquettes', corps); },
+    async mettreEnSommeil(equipement, motif, dureeMin) {
+      return envoyer(`/api/equipements/${equipement}/sommeil`, { motif, duree_min: dureeMin });
+    },
+    async leverSommeil(equipement) {
+      return appeler('DELETE', `/api/equipements/${equipement}/sommeil`);
+    },
+    async maintenance(equipement, actif, motif = 'Maintenance', dureeMin = 1440) {
+      const chemin = `/api/equipements/${equipement}/maintenance?en_maintenance=${actif}`;
+      return actif ? envoyer(chemin, { motif, duree_min: dureeMin }) : appeler('POST', chemin);
+    },
+    async permisFeu(demande) { return envoyer('/api/permis-feu', demande); },
+    async clorePermis(reference) {
+      return appeler('DELETE', `/api/permis-feu/${encodeURIComponent(reference)}`);
+    },
+    async questions() { return lire('/api/questions'); },
+    async repondreQuestion(identifiant, reponse) {
+      return envoyer(`/api/questions/${encodeURIComponent(identifiant)}/reponse`, { reponse });
+    },
+    async causes() { return lire('/api/causes'); },
+    async abonnements() { return lire('/api/abonnements'); },
+    async assistant(question, equipement) {
+      return envoyer('/api/assistant', { question, equipement });
+    },
+    async enregistrerAbonnements(liste) { return appeler('PUT', '/api/abonnements', liste); },
+    async interventions(alerte) {
+      return lire(`/api/interventions${alerte ? `?alerte=${encodeURIComponent(alerte)}` : ''}`);
+    },
+    async creerIntervention(equipement, corps) {
+      return envoyer(`/api/alertes/${equipement}/intervention`, corps);
+    },
+    async modifierIntervention(identifiant, corps) {
+      return appeler('PATCH', `/api/interventions/${encodeURIComponent(identifiant)}`, corps);
+    },
+    async relecture(alerte, minutes = 15) {
+      return lire(`/api/alertes/${encodeURIComponent(alerte)}/relecture?minutes=${minutes}`);
+    },
+    urlImage(alerte) { return `${base}/api/alertes/${encodeURIComponent(alerte)}/image`; },
+    urlRapport(alerte) { return `${base}/api/alertes/${encodeURIComponent(alerte)}/rapport`; },
+    urlThermographie(jours) { return `${base}/api/rapports/thermographie?jours=${jours}&format=html`; },
+    async thermographie(jours = 30) { return lire(`/api/rapports/thermographie?jours=${jours}`); },
+    async performance(jours = 7, operateurs = 1) {
+      return lire(`/api/rapports/performance?jours=${jours}&operateurs=${operateurs}`);
     },
 
     ecouter(surMessage, surLiaison) {
@@ -198,7 +440,8 @@ export async function choisirSource() {
   try {
     const controle = new AbortController();
     const minuteur = setTimeout(() => controle.abort(), DELAI_CONTROLE_MS);
-    const reponse = await fetch('/api/site', { signal: controle.signal });
+    // /api/sante répond sans compte : la sonde ne dépend pas de la session.
+    const reponse = await fetch('/api/sante', { signal: controle.signal });
     clearTimeout(minuteur);
     if (!reponse.ok) throw new Error(String(reponse.status));
     return SourceServeur();
@@ -209,9 +452,10 @@ export async function choisirSource() {
 }
 
 export async function chargerTout(source) {
-  const [site, equipements, alertes, rapport, cameras] = await Promise.all([
+  const [site, equipements, alertes, rapport, cameras, suspensions] = await Promise.all([
     source.site(), source.equipements(), source.alertes(),
     source.rapport().catch(() => null), source.cameras().catch(() => []),
+    source.suspensions().catch(() => ({ actives: [] })),
   ]);
   const parId = Object.fromEntries(equipements.map((e) => [e.id, e]));
   alertes.enCours.forEach((a) => { if (parId[a.equipement]) parId[a.equipement].niveau = a.niveau; });
@@ -226,6 +470,8 @@ export async function chargerTout(source) {
     alertes: alertes.enCours, historique: alertes.historique,
     alerteTechnique: alertes.technique,
     rapport, cameras,
+    suspensions: suspensions.actives || [],
+    inondation: suspensions.inondation || null,
     maintenant: source.mode === 'exemple' ? D_EXEMPLE.MAINTENANT : Date.now(),
     derniereErreur: null,
     serie: (equipement, options) => source.serie(equipement, options),
@@ -239,6 +485,87 @@ export async function chargerTout(source) {
     essai: (demande) => source.essai(demande),
     entrainer: (par) => source.entrainer(par),
     mettreEnService: (version, par) => source.mettreEnService(version, par),
+    utilisateurs: () => source.utilisateurs(),
+    creerUtilisateur: (fiche) => source.creerUtilisateur(fiche),
+    modifierUtilisateur: (identifiant, changements) => source.modifierUtilisateur(identifiant, changements),
+    reinitialiserPhrase: (identifiant, phrase) => source.reinitialiserPhrase(identifiant, phrase),
+    changerPhrase: (ancienne, phrase) => source.changerPhrase(ancienne, phrase),
+    journalSuspensions: () => source.suspensions().then((r) => r?.journal || []),
+    alertesTechniques: () => source.alertesTechniques(),
+    sfppRisque: () => source.sfppRisque(),
+    sfppHistorique: (equipement, heures) => source.sfppHistorique(equipement, heures),
+    sfppModele: () => source.sfppModele(),
+    sfppEtiquettes: (equipement) => source.sfppEtiquettes(equipement),
+    etiqueter: (corps) => source.etiqueter(corps),
+    audit: (nombre) => source.audit(nombre),
+    verifierAudit: () => source.verifierAudit(),
+    performance: (jours, operateurs) => source.performance(jours, operateurs),
+    questions: () => source.questions(),
+    repondreQuestion: (identifiant, reponse) => source.repondreQuestion(identifiant, reponse),
+    causes: () => source.causes(),
+    abonnements: () => source.abonnements(),
+    assistant: (question, equipement) => source.assistant(question, equipement),
+    enregistrerAbonnements: (liste) => source.enregistrerAbonnements(liste),
+    interventions: (alerte) => source.interventions(alerte),
+    creerIntervention: (equipement, corps, alerte) => source.creerIntervention(
+      equipement, corps, alerte, D.session?.nom),
+    modifierIntervention: (identifiant, corps) => source.modifierIntervention(identifiant, corps),
+    relecture: (alerte, minutes) => source.relecture(alerte, minutes),
+    urlImage: (alerte) => source.urlImage(alerte),
+    urlRapport: (alerte) => source.urlRapport(alerte),
+    urlThermographie: (jours) => source.urlThermographie(jours),
+    thermographie: (jours) => source.thermographie(jours),
+
+    /** Suspension en cours d'un équipement (maintenance, sommeil, permis de feu), ou null. */
+    suspensionDe(equipement) {
+      const maintenant = Date.now() / 1000;
+      return D.suspensions.find((s) => s.equipements.includes(equipement)
+        && (s.fin_prevue || 0) > maintenant) || null;
+    },
+
+    /** Relit les suspensions auprès de la source, puis réaffiche. */
+    async rafraichirSuspensions() {
+      const lu = await source.suspensions().catch(() => null);
+      if (lu) {
+        D.suspensions = lu.actives || [];
+        D.inondation = lu.inondation || null;
+        signaler();
+      }
+    },
+
+    /** Applique une suspension reçue en direct. */
+    appliquerSuspensions(actives, inondation) {
+      D.suspensions = actives || [];
+      D.inondation = inondation || null;
+      signaler();
+    },
+
+    async suspendre(nature, equipement, { motif, dureeMin, actif = true } = {}) {
+      const par = D.session?.nom;
+      try {
+        if (nature === 'sommeil') {
+          if (actif) await source.mettreEnSommeil(equipement, motif, dureeMin, par);
+          else await source.leverSommeil(equipement);
+        } else if (nature === 'maintenance') {
+          await source.maintenance(equipement, actif, motif, dureeMin, par);
+        }
+        D.derniereErreur = null;
+      } catch (erreur) {
+        D.derniereErreur = erreur.message || String(erreur);
+      }
+      await D.rafraichirSuspensions();
+    },
+
+    async ouvrirPermis(demande) {
+      const reponse = await source.permisFeu(demande, D.session?.nom);
+      await D.rafraichirSuspensions();
+      return reponse;
+    },
+
+    async clorePermis(reference) {
+      await source.clorePermis(reference);
+      await D.rafraichirSuspensions();
+    },
 
     /** Prévient l'interface qu'il faut réafficher. Renvoie de quoi se désabonner. */
     abonner(fonction) {

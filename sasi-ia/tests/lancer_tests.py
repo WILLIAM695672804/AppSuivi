@@ -12,7 +12,15 @@ RACINE = Path(__file__).resolve().parents[1]
 FICHIERS = ["test_site.py", "test_detection.py", "test_explication.py", "test_controles.py",
             "test_evaluation.py", "test_simulateur.py", "test_connecteur.py", "test_moteur_alertes.py",
             "test_entrainement.py", "test_scenario_chaudiere.py", "test_chaine.py", "test_versions.py", "test_retours.py",
-            "test_integration.py", "test_messagerie.py"]
+            "test_integration.py", "test_messagerie.py",
+            "test_comptes.py", "test_api_securite.py", "test_super_admin.py",
+            "test_gestion_alarmes.py", "test_detection_avancee.py",
+            "test_causes.py", "test_questions.py",
+            "test_preuves.py", "test_messages.py", "test_boitier.py",
+            "test_assistant.py",
+            "test_sfpp_jumeau.py", "test_sfpp_acquisition.py",
+            "test_sfpp_pretraitement.py", "test_sfpp_moteur.py",
+            "test_sfpp_service.py", "test_scenarios_blender.py", "test_service_ia.py"]
 
 
 def principal():

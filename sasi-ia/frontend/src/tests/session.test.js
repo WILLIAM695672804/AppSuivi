@@ -44,3 +44,17 @@ describe('session et droits', () => {
     expect(libelleRole({ role: 'securite' })).toBe('Responsable sécurité');
   });
 });
+
+describe('session du serveur', () => {
+  it('suit les droits renvoyés par le serveur plutôt que la copie locale', () => {
+    const session = { nom: 'Marc T.', role: 'technicien', droits: ['voir'] };
+    expect(peut(session, 'cloturer')).toBe(false);
+    expect(peut(session, 'voir')).toBe(true);
+  });
+
+  it('nomme en clair les rôles autorisés', async () => {
+    const { rolesAutorises } = await import('../services/session.js');
+    expect(rolesAutorises('cloturer')).toBe('Technicien ou Responsable sécurité');
+    expect(rolesAutorises('audit')).toBe('Administrateur ou Super-administrateur');
+  });
+});

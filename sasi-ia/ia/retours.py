@@ -22,11 +22,12 @@ modèle n'est jamais anonyme.
 """
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
-RETOURS = RACINE / "retours"
+RETOURS = Path(os.environ.get("SASI_RETOURS", RACINE / "retours"))
 
 # Une alerte clôturée « non justifiée » couvre aussi les minutes qui précèdent :
 # la dérive avait commencé avant que le seuil ne soit franchi.
@@ -36,6 +37,14 @@ MARGE_APRES_S = 300
 FAUSSE_ALERTE = "fausse_alerte"
 MANQUE = "manque"
 CONFIRME = "confirme"
+# Période où le modèle a dérivé (ia/derive.py) : ni normale, ni anomalie
+# confirmée. Elle sort de l'apprentissage, faute de quoi la dégradation lente
+# deviendrait la nouvelle normale.
+DERIVE = "derive"
+# Réponses aux questions de l'IA (I-05) : « normal » confirme un fonctionnement
+# normal, qui reste apprenable ; « je ne sais pas » ne change rien.
+NORMAL = "normal"
+INCERTAIN = "incertain"
 
 
 def _en_secondes(valeur):
@@ -67,9 +76,9 @@ class Registre:
             encoding="utf-8")
 
     # ---------- écriture ----------
-    def ajouter(self, genre, equipement, debut, fin, motif, par, alerte=None):
+    def ajouter(self, genre, equipement, debut, fin, motif, par, alerte=None, cause=None):
         """Enregistre un retour. Renvoie la fiche créée."""
-        if genre not in (FAUSSE_ALERTE, MANQUE, CONFIRME):
+        if genre not in (FAUSSE_ALERTE, MANQUE, CONFIRME, DERIVE, NORMAL, INCERTAIN):
             raise ValueError(f"Genre de retour inconnu : {genre}")
         if not equipement:
             raise ValueError("Un retour porte toujours sur un équipement.")
@@ -82,6 +91,8 @@ class Registre:
             "genre": genre, "equipement": equipement,
             "debut": debut, "fin": fin,
             "motif": motif, "par": par, "alerte": alerte,
+            # cause constatée par le technicien (I-02) : de quoi recalibrer la bibliothèque
+            "cause": cause,
             "enregistre_le": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "pris_en_compte_le": None,
         }
@@ -99,9 +110,13 @@ class Registre:
         """Un échauffement réel que l'IA n'a pas signalé."""
         return self.ajouter(MANQUE, equipement, debut, fin, motif, par)
 
-    def ajouter_confirme(self, equipement, debut, fin, motif, par, alerte=None):
+    def ajouter_confirme(self, equipement, debut, fin, motif, par, alerte=None, cause=None):
         """L'alerte était juste : la période sert à mesurer la détection."""
-        return self.ajouter(CONFIRME, equipement, debut, fin, motif, par, alerte)
+        return self.ajouter(CONFIRME, equipement, debut, fin, motif, par, alerte, cause)
+
+    def ajouter_derive(self, equipement, debut, fin, motif, par="systeme"):
+        """Le modèle a dérivé sur cette période : elle ne sert pas à apprendre."""
+        return self.ajouter(DERIVE, equipement, debut, fin, motif, par)
 
     def marquer_pris_en_compte(self, identifiants=None):
         """Note que ces retours ont servi à un entraînement."""
@@ -126,6 +141,8 @@ class Registre:
             "fausses_alertes": len(self.par_genre(FAUSSE_ALERTE)),
             "manques": len(self.par_genre(MANQUE)),
             "confirmes": len(self.par_genre(CONFIRME)),
+            "derives": len(self.par_genre(DERIVE)),
+            "normaux": len(self.par_genre(NORMAL)),
             "en_attente": len(self.en_attente()),
             "derniers": sorted(self.retours, key=lambda f: f["enregistre_le"],
                                reverse=True)[:10],
@@ -162,7 +179,7 @@ def appliquer_aux_mesures(tableau, registre):
                            & (secondes >= fiche["debut"]) & (secondes <= fiche["fin"]))
         resultat.loc[dans_la_periode, "retour"] = fiche["genre"]
 
-    resultat["apprenable"] = ~resultat["retour"].isin([MANQUE, CONFIRME])
+    resultat["apprenable"] = ~resultat["retour"].isin([MANQUE, CONFIRME, DERIVE])
     return resultat
 
 

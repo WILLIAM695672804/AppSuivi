@@ -1,0 +1,40 @@
+{
+  "id": "S4-ARM-phase-B",
+  "titre": "Point chaud sur la phase B de l'armoire électrique",
+  "resume": "Une cosse desserrée sur la phase B de Z4-ARM-01 augmente la résistance de contact : la phase B chauffe pendant que A et C restent à température de charge.",
+  "zone": 4,
+  "debut": "2026-09-21T04:30:00Z",
+  "duree_min": 600,
+  "facteur": 120,
+  "graine": 104,
+  "pannes": [
+    {
+      "id_panne": "P-S4-01",
+      "equipement": "Z4-ARM-01-B",
+      "type": "point_chaud_phase",
+      "debut_min": 60,
+      "duree_min": 510,
+      "intensite": 36,
+      "description": "Cosse desserrée sur la phase B : l'écart s'installe en 6 h"
+    }
+  ],
+  "animations": [
+    {"type": "etincelles", "objet": "Z4-ARM-01-B", "debut_min": 480, "fin_min": 570}
+  ],
+  "solution": {
+    "niveau_attendu": "urgence",
+    "detection_max_min": 240,
+    "cause": "Mauvais serrage (résistance de contact) sur la phase B de l'armoire Z4-ARM-01 : déséquilibre thermique entre phases à charge égale.",
+    "actions": [
+      "Comparer les trois phases : un écart de phase à phase est le critère NETA, pas la température absolue.",
+      "Planifier une consignation, puis resserrer la connexion au couple prescrit.",
+      "Contrôler l'état de la cosse et du conducteur (oxydation, décoloration) ; remplacer si nécessaire.",
+      "Vérifier l'équilibrage des charges sur le TGBT."
+    ],
+    "fausses_pistes": [
+      "Surcharge générale : les trois phases monteraient ensemble.",
+      "Ambiance chaude de la chaufferie : elle touche A, B et C de la même façon.",
+      "Remarque de maquette : CAM-Z4 ne voit pas l'armoire derrière la cloison du local électrique."
+    ]
+  }
+}

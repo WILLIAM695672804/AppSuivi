@@ -1,0 +1,259 @@
+"""Service SFPP central : grandeurs → moteur prédictif → risque, niveaux, alertes.
+
+    SASI_SITE=sfpp_pilote ./venv/bin/python -m sfpp.service
+
+Reçoit les messages de grandeurs des passerelles (sasi/<site>/<équipement>/grandeurs),
+les agrège à la minute, interroge le moteur prédictif à chaque minute close, et :
+
+  - publie la prédiction finale sur sasi/<site>/<équipement>/risque (écrans, Grafana,
+    Node-RED) et l'enregistre en base (table prediction_risque) ;
+  - traduit le risque en niveau d'alerte et le transmet au service d'alertes de
+    SASI (sasi/<site>/interne/niveaux) : bons d'intervention, SMS, journal,
+    clôture et retours d'expérience restent ceux de SASI ;
+  - suit la dérive statistique du score d'anomalie (ADWIN) et signale toute
+    dérive par une alerte technique, sans réapprendre seul.
+
+Correspondance risque → niveau (seuils choisis sur la validation) :
+    urgence       P5 au-dessus de son seuil
+    inspection    P15 ou P30 au-dessus de son seuil
+    surveillance  classe C1 ou plus, avec un score d'anomalie supérieur à 1
+    normal        sinon, après dix minutes de calme (hystérésis)
+"""
+
+import json
+import os
+from collections import OrderedDict, defaultdict, deque
+
+import numpy as np
+import pandas as pd
+
+from sfpp.acquisition.passerelle import decoder_message
+from sfpp.fusion import ACTIONS
+from sfpp.grandeurs import HORIZONS_MIN, grandeurs_de
+from sfpp.modeles.derive import SurveillanceDerive
+from sfpp.modeles.lstm import LONGUEUR
+from sfpp.moteur import RESOLUTION_S
+
+SUJET_GRANDEURS = "sasi/{site}/+/grandeurs"
+SUJET_RISQUE = "sasi/{site}/{equipement}/risque"
+SUJET_NIVEAUX = "sasi/{site}/interne/niveaux"
+SUJET_TECHNIQUE = "sasi/{site}/interne/alertes_techniques"
+HISTORIQUE_MIN = 180
+CALME_MIN = 10
+MEMOIRE_DOUBLONS = 50_000
+LIBELLES_SCENARIOS = {
+    "surcharge": "Surcharge électrique", "mauvais_contact": "Mauvais contact (connexion échauffée)",
+    "desequilibre_phase": "Déséquilibre de phase", "defaut_roulement": "Défaut de roulement",
+    "desalignement": "Désalignement", "frottement": "Frottement de transmission",
+    "surcharge_moteur": "Surcharge du moteur", "auto_echauffement": "Auto-échauffement de la masse",
+    "fermentation": "Fermentation (humidité, CO)",
+}
+GRAVITE = {"normal": 0, "surveillance": 1, "inspection": 2, "urgence": 3}
+
+
+def niveau_de(prediction, seuils):
+    if prediction["p5"] >= seuils.get("p5", 1.0):
+        return "urgence"
+    if prediction["p15"] >= seuils.get("p15", 1.0) or prediction["p30"] >= seuils.get("p30", 1.0):
+        return "inspection"
+    if prediction["classe"] in ("C1", "C2", "C3") and prediction["score_anomalie"] > 1:
+        return "surveillance"
+    return "normal"
+
+
+class ServiceSFPP:
+    def __init__(self, site, moteur, publier=None, depot=None, journal=print):
+        self.site = site
+        self.moteur = moteur
+        self.publier = publier or (lambda sujet, message: None)
+        self.depot = depot
+        self.journal = journal
+        self.minute_en_cours = {}                       # équipement -> (case, {grandeur: [v]})
+        self.historique = defaultdict(lambda: deque(maxlen=HISTORIQUE_MIN))
+        self.niveaux = {e: "normal" for e in site.liste()}
+        self.calme = defaultdict(int)
+        self.derives = {e: SurveillanceDerive() for e in site.liste()}
+        self.dernieres = {}
+        self.vus = OrderedDict()
+        self.compteurs = {"messages": 0, "doublons": 0, "predictions": 0, "rejetes": 0}
+
+    # ------------------------------------------------------------ réception
+    def recevoir(self, charge):
+        try:
+            message = decoder_message(charge)
+        except (ValueError, TypeError, KeyError, json.JSONDecodeError):
+            self.compteurs["rejetes"] += 1
+            return []
+        if message["equipement"] not in self.site.equipements:
+            self.compteurs["rejetes"] += 1
+            return []
+        identifiant = message.get("id_message")
+        if identifiant:
+            if identifiant in self.vus:
+                self.compteurs["doublons"] += 1
+                return []
+            self.vus[identifiant] = True
+            if len(self.vus) > MEMOIRE_DOUBLONS:
+                self.vus.popitem(last=False)
+        self.compteurs["messages"] += 1
+        equipement = message["equipement"]
+        case = (message["horodatage"] // RESOLUTION_S) * RESOLUTION_S
+        resultats = []
+        courante = self.minute_en_cours.get(equipement)
+        if courante is not None and case > courante[0]:
+            resultats.append(self._clore_minute(equipement))
+            courante = None
+        if courante is None:
+            courante = (case, defaultdict(list))
+            self.minute_en_cours[equipement] = courante
+        for grandeur, valeur in message["valeurs"].items():
+            courante[1][grandeur].append(valeur)
+        if self.depot:
+            try:
+                self.depot.enregistrer_grandeurs(message)
+            except Exception as souci:
+                self.journal(f"Base : grandeurs non enregistrées ({souci})")
+        return [r for r in resultats if r]
+
+    def _clore_minute(self, equipement):
+        case, valeurs = self.minute_en_cours.pop(equipement)
+        ligne = {g: float(np.mean(v)) for g, v in valeurs.items() if v}
+        ligne["horodatage"] = case
+        self.historique[equipement].append(ligne)
+        return self.predire(equipement)
+
+    # ------------------------------------------------------------ prédiction
+    def _tableau(self, equipement):
+        tableau = pd.DataFrame(list(self.historique[equipement])).set_index("horodatage")
+        fiche = self.site.equipements[equipement]
+        for g in grandeurs_de(fiche):
+            if g not in tableau:
+                tableau[g] = np.nan
+        tableau["etat"] = tableau.get("etat", pd.Series(1.0, index=tableau.index)).fillna(1.0)
+        if "charge" not in tableau:
+            tableau["charge"] = 70.0
+        if "t_ambiante" not in tableau:
+            tableau["t_ambiante"] = 28.0
+        tableau[["charge", "t_ambiante"]] = tableau[["charge", "t_ambiante"]].ffill().fillna(
+            {"charge": 70.0, "t_ambiante": 28.0})
+        return tableau
+
+    def predire(self, equipement):
+        modele = self.moteur.modeles.get(equipement) if self.moteur else None
+        if modele is None or len(self.historique[equipement]) < LONGUEUR:
+            return None
+        tableau = self._tableau(equipement)
+        sortie = modele.predire(tableau)
+        derniere = sortie.iloc[-1]
+        instant = float(tableau.index[-1])
+        prediction = {
+            "equipement": equipement, "horodatage": instant,
+            "score_anomalie": round(float(derniere["score_anomalie"]), 4),
+            "classe": derniere["classe"], "proba_classe": round(float(derniere["proba_classe"]), 3),
+            "risque_classe": round(float(derniere["risque_classe"]), 3),
+            "derive": round(float(derniere["derive"]), 3), "risque": round(float(derniere["risque"]), 3),
+            **{f"p{h}": round(float(derniere[f"p{h}"]), 4) for h in HORIZONS_MIN},
+            **{f"prevision_{h}min": round(float(derniere[f"prevision_{h}min"]), 1)
+               for h in HORIZONS_MIN},
+            "incertitude": round(float(derniere["incertitude"]), 3),
+            "confiance": derniere["confiance"], "scenario": derniere["scenario"],
+            "scenario_libelle": LIBELLES_SCENARIOS.get(derniere["scenario"]),
+            "action": derniere["action"], "valide": bool(derniere["valide"]),
+            "seuils": modele.seuils, "version": self.moteur.version,
+            "poids_fusion": list(modele.fusion.poids)}
+        prediction["niveau"] = self._niveau(equipement, prediction, modele, tableau)
+        self.dernieres[equipement] = prediction
+        self.compteurs["predictions"] += 1
+        self.publier(SUJET_RISQUE.format(site=self.site.identifiant, equipement=equipement),
+                     json.dumps(prediction))
+        if self.depot:
+            try:
+                self.depot.enregistrer_prediction_risque(prediction)
+            except Exception as souci:
+                self.journal(f"Base : prédiction non enregistrée ({souci})")
+        if self.derives[equipement].ajouter(prediction["score_anomalie"], instant):
+            self._signaler_derive(equipement, instant)
+        return prediction
+
+    def _niveau(self, equipement, prediction, modele, tableau):
+        voulu = niveau_de(prediction, modele.seuils)
+        actuel = self.niveaux[equipement]
+        if GRAVITE[voulu] >= GRAVITE[actuel]:
+            self.calme[equipement] = 0
+        else:
+            self.calme[equipement] += 1
+            if self.calme[equipement] < CALME_MIN:
+                voulu = actuel                   # hystérésis : pas de va-et-vient
+        if voulu != actuel:
+            self.niveaux[equipement] = voulu
+            self._transmettre_niveau(equipement, voulu, prediction, modele, tableau)
+        return self.niveaux[equipement]
+
+    def _transmettre_niveau(self, equipement, niveau, prediction, modele, tableau):
+        nom = self.site.nom_equipement(equipement)
+        scenario = prediction["scenario_libelle"]
+        raison = (f"{nom} : probabilité de départ de feu {round(100 * prediction['p30'])} % "
+                  f"dans les 30 minutes (5 min : {round(100 * prediction['p5'])} %), "
+                  f"classe {prediction['classe']}, confiance {prediction['confiance']}."
+                  + (f" Scénario probable : {scenario}." if scenario else ""))
+        try:
+            facteurs = [{"variable": v, "part": round(p, 3)} for v, p in modele.expliquer(tableau)]
+        except Exception:
+            facteurs = []
+        message = {"equipement": equipement, "niveau": niveau, "source": "sfpp",
+                   "horodatage": prediction["horodatage"], "secondes": prediction["horodatage"],
+                   "score": prediction["score_anomalie"],
+                   "t_mesuree": prediction.get("prevision_5min"),
+                   "raison": raison if niveau != "normal" else f"{nom} : risque revenu à la normale.",
+                   "action": prediction["action"], "facteurs": facteurs,
+                   "risque": round(100 * prediction["p30"]), "risque_horizon_min": 30,
+                   "risque_raison": raison,
+                   "cause": scenario, "cause_probabilite": prediction["proba_classe"],
+                   "action_cause": ACTIONS.get(prediction["scenario"])}
+        self.publier(SUJET_NIVEAUX.format(site=self.site.identifiant), json.dumps(message))
+        self.journal(f"{equipement} : niveau {niveau} ({raison})")
+
+    def _signaler_derive(self, equipement, instant):
+        self.publier(SUJET_TECHNIQUE.format(site=self.site.identifiant), json.dumps({
+            "type": "derive_modele", "equipement": equipement, "camera": None, "secondes": instant,
+            "message": f"Dérive statistique du score d'anomalie de "
+                       f"{self.site.nom_equipement(equipement)} (ADWIN) : vieillissement, "
+                       "remplacement de composant ou changement de régime. Vérifier avant "
+                       "toute mise à jour du modèle."}))
+
+
+# ---------------------------------------------------------------- exécution
+def principal():
+    import messagerie
+    from ia.site import Site
+    from sfpp.moteur import MoteurPredictif
+
+    site = Site.charger(os.environ.get("SASI_SITE", "sfpp_pilote"))
+    moteur = MoteurPredictif.charger(site)
+    if moteur is None:
+        raise SystemExit("Aucun modèle SFPP en service : lancer d'abord "
+                         "« ./venv/bin/python lancer_sfpp.py --en-service ».")
+    depot = None
+    if os.environ.get("SASI_BASE"):
+        from sfpp.depot import DepotSFPP
+        depot = DepotSFPP(os.environ["SASI_BASE"])
+    client = messagerie.client("sasi-sfpp")
+    service = ServiceSFPP(site, moteur, depot=depot,
+                          publier=lambda sujet, message: client.publish(sujet, message, qos=1))
+
+    def a_la_connexion(client, donnees, drapeaux, code, proprietes=None):
+        client.subscribe(SUJET_GRANDEURS.format(site=site.identifiant), qos=1)
+        print(f"Service SFPP prêt — site {site.identifiant}, modèle {moteur.version}, "
+              f"{len(moteur.modeles)} équipement(s)", flush=True)
+
+    def a_la_reception(client, donnees, message):
+        service.recevoir(message.payload)
+
+    client.on_connect = a_la_connexion
+    client.on_message = a_la_reception
+    messagerie.connecter(client)
+    client.loop_forever()
+
+
+if __name__ == "__main__":
+    principal()

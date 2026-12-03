@@ -1,0 +1,40 @@
+{
+  "id": "S2-CHE-bruleur",
+  "titre": "Brûleur bloqué en grande allure sous la chaudière d'ébullition",
+  "resume": "La vanne de gaz modulante reste ouverte en grande allure pendant l'ébullition : la paroi de Z2-CHE-01 monte en quelques minutes puis reste haute jusqu'au déclenchement.",
+  "zone": 2,
+  "debut": "2026-09-21T06:30:00Z",
+  "duree_min": 180,
+  "facteur": 30,
+  "graine": 102,
+  "pannes": [
+    {
+      "id_panne": "P-S2-01",
+      "equipement": "Z2-CHE-01",
+      "type": "surchauffe_bruleur",
+      "debut_min": 75,
+      "duree_min": 70,
+      "intensite": 90,
+      "description": "Vanne gaz modulante bloquée ouverte : montée en 20 min puis palier haut"
+    }
+  ],
+  "animations": [
+    {"type": "flamme", "objet": "BRULEURS-GAZ", "debut_min": 75, "fin_min": 145, "facteur": 2.5},
+    {"type": "vapeur", "objet": "Z2-CHE-01", "debut_min": 85, "fin_min": 145, "debit": 1.0}
+  ],
+  "solution": {
+    "niveau_attendu": "urgence",
+    "detection_max_min": 25,
+    "cause": "Défaut de régulation du brûleur (vanne gaz modulante bloquée ouverte) sous la chaudière d'ébullition Z2-CHE-01.",
+    "actions": [
+      "Couper l'alimentation gaz du brûleur (arrêt d'urgence brûleur).",
+      "Vérifier le détecteur Z2-LEL-01 avant toute intervention près des rampes.",
+      "Contrôler la vanne modulante, son servomoteur et la sonde de régulation.",
+      "Inspecter le fond de cuve : mout caramélisé ou brûlé, déformation de la paroi."
+    ],
+    "fausses_pistes": [
+      "Montée normale vers l'ébullition après le démarrage du brassage de 7 h.",
+      "Défaut de la caméra : la mesure resterait figée ou sauterait, elle ne monterait pas progressivement."
+    ]
+  }
+}

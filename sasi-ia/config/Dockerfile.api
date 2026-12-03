@@ -26,7 +26,7 @@ COPY . .
 COPY --from=interface /interface/dist ./frontend/dist
 # Compte sans privilèges : un service exposé sur Internet ne tourne pas en root.
 RUN useradd --create-home --uid 10001 sasi \
-    && mkdir -p modeles retours resultats donnees journaux \
+    && mkdir -p modeles retours resultats donnees journaux comptes preuves \
     && chown -R sasi:sasi /app
 USER sasi
 ENV PYTHONUNBUFFERED=1

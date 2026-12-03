@@ -1,0 +1,17 @@
+# Source de données Grafana : la base TimescaleDB de SASI, en lecture seule.
+# Créer le rôle une fois : voir config/grafana/lecteur.sql.
+apiVersion: 1
+datasources:
+  - name: SASI TimescaleDB
+    uid: sasi-timescaledb
+    type: grafana-postgresql-datasource
+    url: base:5432
+    user: grafana_lecteur
+    secureJsonData:
+      password: ${GRAFANA_BASE_MOT_DE_PASSE}
+    jsonData:
+      database: ${POSTGRES_DB}
+      sslmode: disable          # réseau Docker interne, jamais exposé
+      timescaledb: true
+      postgresVersion: 1600
+    editable: false

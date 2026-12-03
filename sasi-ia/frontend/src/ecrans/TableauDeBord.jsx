@@ -1,6 +1,7 @@
 import React from 'react';
 
 import Panneau from '../composants/Panneau.jsx';
+import QuestionsIA from '../composants/QuestionsIA.jsx';
 import { useDonnees } from '../services/donnees.jsx';
 import { depuis } from '../services/format.js';
 import {
@@ -26,6 +27,15 @@ export default function TableauDeBord({ aller }) {
           {D.alerteTechnique.raison}
         </StatusBanner>
       )}
+
+      {D.inondation && (
+        <StatusBanner kind="technique" title="Inondation d’alertes en cours">
+          Plus de 10 alertes en 10 minutes : les SMS individuels sont regroupés, sauf urgence.
+          Traitez d’abord les urgences, puis les alertes par zone.
+        </StatusBanner>
+      )}
+
+      <QuestionsIA />
 
       <div className="etat-site">
         <p className="etat-titre">

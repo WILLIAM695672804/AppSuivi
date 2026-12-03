@@ -1,0 +1,304 @@
+{
+  "site": {
+    "id": "SFPP01",
+    "nom": "Démonstrateur SFPP — trois équipements pilotes",
+    "secteur": "Agroalimentaire, électrique et thermique",
+    "ville": "Douala",
+    "source_valeurs": "Architecture technique de SFPP (prototype de recherche, 12 mois)"
+  },
+  "zones": {
+    "1": "Local électrique (TGBT)",
+    "2": "Atelier de transmission (moteur, roulement, courroie)",
+    "3": "Stockage de matières agroalimentaires (silo)"
+  },
+  "familles": {
+    "ARM": "Tableaux et armoires électriques",
+    "MOT": "Moteurs électriques et transmissions",
+    "SIL": "Silos et stockage de matières"
+  },
+  "planning": {
+    "production": {
+      "jours": "lundi-samedi",
+      "debut": 6,
+      "fin": 22,
+      "charge": 80
+    },
+    "continu": {
+      "jours": "tous",
+      "debut": 0,
+      "fin": 24,
+      "charge": 60
+    }
+  },
+  "climat": {
+    "base": 28.0,
+    "amplitude": 4.0,
+    "heure_maximum": 15,
+    "humidite": [
+      70,
+      90
+    ]
+  },
+  "groupes_jumeaux": [],
+  "equipements": [
+    {
+      "id": "Z1-TGBT-01",
+      "nom": "Le tableau général basse tension",
+      "camera": "CAM-Z1",
+      "zone": 1,
+      "famille": "ARM",
+      "activite": "production",
+      "plage_basse": 30,
+      "plage_haute": 55,
+      "temps_montee_min": 30,
+      "criticite": 3,
+      "seuil_inspection": 70,
+      "seuil_urgence": 90,
+      "action": "Consigner le départ concerné, resserrer ou remplacer la connexion, contrôler l'équilibrage des phases.",
+      "nominal": {
+        "courant_a": 400,
+        "tension_v": 400,
+        "rth_k_par_a2": 0.00012,
+        "tau_min": 12
+      },
+      "critere_feu": {
+        "grandeur": "temperature_connexion_max",
+        "seuil": 160
+      },
+      "capteurs": [
+        {
+          "id": "Z1-TGBT-01-CAM",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 1
+        },
+        {
+          "id": "Z1-TGBT-01-PT100",
+          "grandeur": "temperature",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "modbus_tcp",
+          "adresse": "192.168.10.21:502/u1/ir0",
+          "frequence_hz": 1
+        },
+        {
+          "id": "Z1-TGBT-01-I1",
+          "grandeur": "courant_l1",
+          "unite": "A",
+          "type": "transformateur_courant",
+          "protocole": "modbus_tcp",
+          "adresse": "192.168.10.22:502/u1/hr0",
+          "frequence_hz": 5
+        },
+        {
+          "id": "Z1-TGBT-01-I2",
+          "grandeur": "courant_l2",
+          "unite": "A",
+          "type": "transformateur_courant",
+          "protocole": "modbus_tcp",
+          "adresse": "192.168.10.22:502/u1/hr2",
+          "frequence_hz": 5
+        },
+        {
+          "id": "Z1-TGBT-01-I3",
+          "grandeur": "courant_l3",
+          "unite": "A",
+          "type": "transformateur_courant",
+          "protocole": "modbus_tcp",
+          "adresse": "192.168.10.22:502/u1/hr4",
+          "frequence_hz": 5
+        },
+        {
+          "id": "Z1-TGBT-01-U1",
+          "grandeur": "tension_l1",
+          "unite": "V",
+          "type": "analyseur_reseau",
+          "protocole": "modbus_tcp",
+          "adresse": "192.168.10.22:502/u1/hr6",
+          "frequence_hz": 5
+        },
+        {
+          "id": "Z1-TGBT-01-U2",
+          "grandeur": "tension_l2",
+          "unite": "V",
+          "type": "analyseur_reseau",
+          "protocole": "modbus_tcp",
+          "adresse": "192.168.10.22:502/u1/hr8",
+          "frequence_hz": 5
+        },
+        {
+          "id": "Z1-TGBT-01-U3",
+          "grandeur": "tension_l3",
+          "unite": "V",
+          "type": "analyseur_reseau",
+          "protocole": "modbus_tcp",
+          "adresse": "192.168.10.22:502/u1/hr10",
+          "frequence_hz": 5
+        },
+        {
+          "id": "Z1-TGBT-01-FUM",
+          "grandeur": "fumee",
+          "unite": "%/m",
+          "type": "detecteur_fumee",
+          "protocole": "opcua",
+          "adresse": "opc.tcp://192.168.10.30:4840/ns=2;s=TGBT.Fumee",
+          "frequence_hz": 1
+        }
+      ]
+    },
+    {
+      "id": "Z2-MOT-01",
+      "nom": "Le moteur de transmission M01",
+      "camera": "CAM-Z2",
+      "zone": 2,
+      "famille": "MOT",
+      "activite": "production",
+      "plage_basse": 40,
+      "plage_haute": 75,
+      "temps_montee_min": 25,
+      "criticite": 2,
+      "seuil_inspection": 85,
+      "seuil_urgence": 100,
+      "action": "Arrêter le moteur, contrôler roulements, graissage, alignement et tension de courroie.",
+      "nominal": {
+        "courant_a": 30,
+        "tension_v": 400,
+        "vitesse_tr_min": 1480,
+        "vibration_mm_s": 1.2,
+        "echauffement_k": 40,
+        "tau_min": 20
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 180
+      },
+      "capteurs": [
+        {
+          "id": "Z2-MOT-01-CAM",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 1
+        },
+        {
+          "id": "Z2-MOT-01-PT1",
+          "grandeur": "temperature",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "modbus_rtu",
+          "adresse": "/dev/ttyUSB0:9600/u3/ir0",
+          "frequence_hz": 1
+        },
+        {
+          "id": "Z2-MOT-01-PT2",
+          "grandeur": "temperature_palier",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "modbus_rtu",
+          "adresse": "/dev/ttyUSB0:9600/u3/ir1",
+          "frequence_hz": 1
+        },
+        {
+          "id": "Z2-MOT-01-ACC",
+          "grandeur": "vibration_rms",
+          "unite": "mm/s",
+          "type": "accelerometre",
+          "protocole": "mqtt",
+          "frequence_hz": 25600
+        },
+        {
+          "id": "Z2-MOT-01-I",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "transformateur_courant",
+          "protocole": "adam",
+          "adresse": "192.168.10.40:502/adam6017/ai0",
+          "frequence_hz": 5
+        },
+        {
+          "id": "Z2-MOT-01-N",
+          "grandeur": "vitesse",
+          "unite": "tr/min",
+          "type": "codeur",
+          "protocole": "opcua",
+          "adresse": "opc.tcp://192.168.10.30:4840/ns=2;s=M01.Vitesse",
+          "frequence_hz": 5
+        }
+      ]
+    },
+    {
+      "id": "Z3-SIL-01",
+      "nom": "Le silo de céréales S01",
+      "camera": "CAM-Z3",
+      "zone": 3,
+      "famille": "SIL",
+      "activite": "continu",
+      "plage_basse": 20,
+      "plage_haute": 35,
+      "temps_montee_min": 720,
+      "criticite": 3,
+      "seuil_inspection": 45,
+      "seuil_urgence": 60,
+      "action": "Ventiler ou transiler la masse, contrôler humidité et CO, prévenir le responsable sécurité.",
+      "nominal": {
+        "humidite_pct": 60,
+        "co_ppm": 2
+      },
+      "critere_feu": {
+        "grandeur": "temperature_interne_max",
+        "seuil": 75
+      },
+      "capteurs": [
+        {
+          "id": "Z3-SIL-01-CT-H",
+          "grandeur": "temperature_haut",
+          "unite": "°C",
+          "type": "cable_thermometrique",
+          "protocole": "modbus_rtu",
+          "adresse": "/dev/ttyUSB1:9600/u5/ir0",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-SIL-01-CT-M",
+          "grandeur": "temperature_milieu",
+          "unite": "°C",
+          "type": "cable_thermometrique",
+          "protocole": "modbus_rtu",
+          "adresse": "/dev/ttyUSB1:9600/u5/ir1",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-SIL-01-CT-B",
+          "grandeur": "temperature_bas",
+          "unite": "°C",
+          "type": "cable_thermometrique",
+          "protocole": "modbus_rtu",
+          "adresse": "/dev/ttyUSB1:9600/u5/ir2",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-SIL-01-HR",
+          "grandeur": "humidite",
+          "unite": "%",
+          "type": "hygrometre",
+          "protocole": "modbus_rtu",
+          "adresse": "/dev/ttyUSB1:9600/u6/ir0",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-SIL-01-CO",
+          "grandeur": "co",
+          "unite": "ppm",
+          "type": "detecteur_gaz",
+          "protocole": "adam",
+          "adresse": "192.168.10.41:502/adam6017/ai0",
+          "frequence_hz": 0.5
+        }
+      ]
+    }
+  ],
+  "pannes_exemple": []
+}

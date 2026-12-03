@@ -137,8 +137,11 @@ def evaluer_episodes(episodes, fenetres, tolerance_s=600, retour_normale_s=7200)
         if trouve:
             detectes += 1
             delais.append(max(delai, 0))
+        premier = min(candidats, key=lambda e: e["debut"]) if trouve else {}
         detail.append({**fenetre, "detectee": trouve, "delai_s": delai,
-                       "niveau": max((e["niveau_max"] for e in candidats), default=None)})
+                       "niveau": max((e["niveau_max"] for e in candidats), default=None),
+                       "cause_type": premier.get("cause_type"),
+                       "cause_probabilite": premier.get("cause_probabilite")})
 
     def liee_a_une_panne(episode, marge_fin):
         return any(episode["equipement"] == f["equipement"]
@@ -162,4 +165,18 @@ def evaluer_episodes(episodes, fenetres, tolerance_s=600, retour_normale_s=7200)
         "delai_median_s": delais_tries[len(delais_tries) // 2] if delais_tries else None,
         "detail": detail,
         "detail_fausses": fausses,
+        "causes": evaluer_causes(detail),
     }
+
+
+def evaluer_causes(detail):
+    """Cause probable (I-02) comparée au type réel des pannes détectées."""
+    jugees = [d for d in detail if d["detectee"] and d.get("cause_type")]
+    if not jugees:
+        return None
+    determinees = [d for d in jugees if d["cause_type"] != "indeterminee"]
+    justes = [d for d in determinees if d["cause_type"] == d.get("type")]
+    return {"evaluees": len(jugees), "determinees": len(determinees),
+            "justes": len(justes),
+            "taux_juste_si_determinee": (len(justes) / len(determinees)) if determinees else None,
+            "taux_juste_global": len(justes) / len(jugees)}
