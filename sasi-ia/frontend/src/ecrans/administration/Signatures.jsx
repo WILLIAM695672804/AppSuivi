@@ -68,7 +68,8 @@ export default function Signatures() {
       </Panneau>
       <p className="note">
         Une cause n’est proposée que si son rapprochement dépasse 40 % ; en deçà,
-        la fiche affiche « cause indéterminée ». Les causes constatées sur le terrain,
+        la fiche affiche « cause indéterminée ». Quand deux formes restent indiscernables
+        (inertie de l’équipement), la fiche les cite ensemble. Les causes constatées sur le terrain,
         saisies à la clôture, servent à mesurer la justesse de ces propositions.
       </p>
     </>

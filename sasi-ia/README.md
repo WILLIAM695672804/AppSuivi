@@ -179,7 +179,7 @@ Protocole de validation complet sur le jumeau (environ 11 minutes) :
     ./venv/bin/python lancer_sfpp.py --en-service          # 10 campagnes × 30 jours
     ./venv/bin/python lancer_sfpp.py --campagnes 5 --jours 14   # essai rapide (2 min)
 
-Rapport : `resultats/rapport_sfpp01.md`. Services :
+Rapport : `resultats/rapport_sfpp01_sfpp.md`. Services :
 
     SASI_SITE=sfpp_pilote ./venv/bin/python -m sfpp.service                 # central
     SASI_SITE=sfpp_pilote ./venv/bin/python -m sfpp.acquisition.passerelle  # boîtier

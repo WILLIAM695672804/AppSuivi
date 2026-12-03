@@ -135,6 +135,18 @@ def test_rapport_incident_echappe_les_saisies():
     assert len(rapports_html.empreinte(document)) == 64
 
 
+def test_thermographie_tient_compte_des_alertes():
+    """246,9 °C dans la plage 150–250 °C, mais alerte d'urgence ouverte : pas « conforme »."""
+    site = Site.charger("brasserie")
+    series = {"Z2-CHE-01": [(0, 200.0), (60, 246.9)]}
+    ouverte = [{"id": "A-1", "equipement": "Z2-CHE-01", "niveau": "urgence", "justifiee": None}]
+    fausse = [{**ouverte[0], "justifiee": False}]
+    ligne = lambda r: next(l for l in r["equipements"] if l["equipement"] == "Z2-CHE-01")
+    assert ligne(thermographie.calculer(site, series, alertes=ouverte))["etat"] == "à inspecter"
+    assert ligne(thermographie.calculer(site, series, alertes=fausse))["etat"] == "conforme"
+    assert "plage normale" in ligne(thermographie.calculer(site, series))["motif"]
+
+
 # ---------------------------------------------------------------- API de bout en bout
 def _client(identifiant, role):
     if not serveur.COMPTES.lire(identifiant):

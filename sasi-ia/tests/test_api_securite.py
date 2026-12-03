@@ -14,6 +14,7 @@ TEMPORAIRE = tempfile.mkdtemp(prefix="sasi-test-")
 os.environ["SASI_COOKIE_SECURE"] = "0"
 os.environ["SASI_COMPTES"] = TEMPORAIRE
 os.environ["SASI_AUDIT"] = str(Path(TEMPORAIRE) / "audit.jsonl")
+os.environ["SASI_RETOURS"] = str(Path(TEMPORAIRE) / "retours")
 os.environ.pop("SASI_BASE", None)
 os.environ.pop("SASI_MQTT", None)
 
@@ -206,6 +207,36 @@ def test_rapport_de_performance():
     bilan = client.get("/api/rapports/performance?jours=7").json()
     clefs = {i["clef"] for i in bilan["indicateurs"]}
     assert {"par_heure", "part_inondation", "oscillantes", "repartition"} <= clefs
+
+
+
+def test_contours_des_cameras():
+    camera = serveur.SITE.camera("Z1-ELV-01")
+    voisins = [e for e in serveur.SITE.liste() if serveur.SITE.camera(e) == camera]
+    contour = {"equipement": voisins[0], "points": [[10, 10], [100, 10], [100, 90]]}
+    technicien = client_connecte("marc.t")
+    assert technicien.put(f"/api/cameras/{camera}/contours",
+                          json={"contours": [contour]}).status_code == 403
+    admin = client_connecte("admin")
+    hors_image = {**contour, "points": [[10, 10], [900, 10], [100, 90]]}
+    assert admin.put(f"/api/cameras/{camera}/contours",
+                     json={"contours": [hors_image]}).status_code == 400
+    etranger = {**contour, "equipement": "XX-INCONNU"}
+    assert admin.put(f"/api/cameras/{camera}/contours",
+                     json={"contours": [etranger]}).status_code == 400
+    reponse = admin.put(f"/api/cameras/{camera}/contours", json={"contours": [contour]})
+    assert reponse.status_code == 200, reponse.text
+    assert admin.get(f"/api/cameras/{camera}/contours").json()["contours"] == [contour]
+    fiche = next(c for c in admin.get("/api/cameras").json() if c["id"] == camera)
+    assert fiche["contours"] == 1
+    assert any(e["action"] == "enregistrer_contours" for e in serveur.AUDIT.lire(10))
+
+
+def test_bibliotheque_des_causes_detaillee():
+    bibliotheque = client_connecte("admin").get("/api/causes").json()
+    part, plancher = bibliotheque["par_famille"]["CHD"]["surchauffe_bruleur"]
+    assert 0 < part < 1 and plancher > 0
+    assert "derive_froid" in bibliotheque["froid"]
 
 
 if __name__ == "__main__":

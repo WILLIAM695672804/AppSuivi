@@ -10,10 +10,18 @@ const RAFRAICHISSEMENT_MS = 60_000;
 const NIVEAUX_CLASSE = { C0: 'normal', C1: 'surveillance', C2: 'inspection', C3: 'urgence' };
 
 /** Probabilité en pourcentage, en gras au-dessus du seuil d'alerte. */
+function texteProbabilite(valeur) {
+  return pourcentage(valeur * 100, valeur < 0.1 ? 1 : 0);
+}
+
 function Probabilite({ valeur, seuil }) {
   if (valeur === null || valeur === undefined) return '—';
-  const texte = pourcentage(valeur * 100, valeur < 0.1 ? 1 : 0);
-  return valeur >= (seuil ?? 1) ? <strong className="au-dessus-seuil">{texte}</strong> : texte;
+  const texte = texteProbabilite(valeur);
+  const bulle = seuil === undefined || seuil === null ? undefined
+    : `seuil d’alerte de ce modèle : ${texteProbabilite(seuil)}`;
+  return valeur >= (seuil ?? 1)
+    ? <strong className="au-dessus-seuil" title={bulle}>{texte}</strong>
+    : <span title={bulle}>{texte}</span>;
 }
 
 /** Courbe compacte d'une probabilité sur les dernières heures (SVG, sans bibliothèque). */
@@ -86,6 +94,11 @@ export default function RisqueIncendie() {
       {etat.actif && (
         <Panneau titre="Probabilité de départ de feu"
           complement="mise à jour chaque minute ; en gras, au-dessus du seuil d’alerte">
+          <p className="note">
+            Les seuils sont bas (souvent sous 2 %) : choisis pour anticiper 95 % des départs de
+            feu de la validation, ils signalent une probabilité inhabituelle, non une certitude.
+            Survolez une valeur pour voir son seuil.
+          </p>
           <DataTable
             rowKey="id"
             rows={lignes}
@@ -124,6 +137,10 @@ export default function RisqueIncendie() {
               <dt>Température prévue</dt>
               <dd>+5 min : {selection.prevision_5min} °C · +15 min : {selection.prevision_15min} °C ·
                 +30 min : {selection.prevision_30min} °C</dd>
+              <dt>Seuils d’alerte</dt>
+              <dd>{selection.seuils ? ['p5', 'p15', 'p30'].map((h) => (selection.seuils[h] !== undefined
+                ? `${h.slice(1)} min : ${texteProbabilite(selection.seuils[h])}` : null))
+                .filter(Boolean).join(' · ') : '—'}</dd>
               <dt>Incertitude</dt>
               <dd>{selection.incertitude} ({selection.confiance})</dd>
               <dt>Action recommandée</dt>

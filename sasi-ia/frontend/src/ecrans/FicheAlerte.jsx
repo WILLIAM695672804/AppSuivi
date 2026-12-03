@@ -182,7 +182,7 @@ export default function FicheAlerte({ id, aller }) {
                   Prendre en charge
                 </Button>
               )}
-              {peut(D.session, 'assigner') && (
+              {alerte.etat !== 'cloturee' && peut(D.session, 'assigner') && (
                 <Button variant="secondary"
                   onClick={() => D.action(alerte.equipement, 'assigner',
                     { par: D.session.nom, a_qui: 'technicien' })}>
@@ -191,6 +191,9 @@ export default function FicheAlerte({ id, aller }) {
               )}
               {alerte.etat !== 'cloturee' && peut(D.session, 'cloturer') && (
                 <Button variant="secondary" onClick={() => setDialogue(true)}>Clôturer</Button>
+              )}
+              {alerte.etat === 'cloturee' && (
+                <p className="note">Alerte clôturée : plus aucune action n’est possible.</p>
               )}
               {alerte.etat !== 'cloturee' && !peut(D.session, 'cloturer') && (
                 <p className="note">

@@ -50,17 +50,19 @@ export function useSerie(equipement, options) {
 /** Séries de plusieurs équipements, dans l'ordre de la liste. Rafraîchies de même. */
 export function useSeries(liste, options) {
   const D = useDonnees();
-  const [series, setSeries] = useState(null);
+  // Les séries sont rangées avec la liste qui les a produites : au changement de
+  // zone, le premier rendu ne doit jamais associer les courbes de l'ancienne
+  // liste aux équipements de la nouvelle (plantage zone 4 → zone 2).
+  const [charge, setCharge] = useState({ clef: null, series: null });
   const clef = liste.map((e) => e.id).join(',') + JSON.stringify(options);
   useEffect(() => {
     let vivant = true;
-    setSeries(null);
     const demander = () => Promise.all(
       liste.map((e) => D.serie(e, options).catch(() => ({ mesure: [], attendu: [] }))),
-    ).then((resultats) => { if (vivant) setSeries(resultats); });
+    ).then((resultats) => { if (vivant) setCharge({ clef, series: resultats }); });
     demander();
     const minuteur = setInterval(demander, PERIODE_RAFRAICHISSEMENT_MS);
     return () => { vivant = false; clearInterval(minuteur); };
   }, [clef]);
-  return series;
+  return charge.clef === clef ? charge.series : null;
 }

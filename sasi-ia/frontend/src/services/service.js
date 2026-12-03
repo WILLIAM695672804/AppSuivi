@@ -32,6 +32,19 @@ export function demanderConfirmation() {
 
 const SERVEUR_NECESSAIRE = 'Mode démonstration : le serveur de l’application est nécessaire.';
 
+/**
+ * Un facteur d'influence en phrase. L'IA de température en envoie déjà ; le moteur
+ * de risque envoie { variable, part } : la part de l'anomalie due à une grandeur.
+ */
+export function texteFacteur(facteur) {
+  if (typeof facteur === 'string') return facteur;
+  if (!facteur || typeof facteur !== 'object') return String(facteur ?? '');
+  const nom = String(facteur.variable ?? 'grandeur inconnue').replace(/_/g, ' ');
+  const part = Number(facteur.part);
+  return Number.isFinite(part)
+    ? `${nom} : ${Math.round(part * 100)} % de l’anomalie` : nom;
+}
+
 /** Fiche d'alerte du serveur → forme attendue par les écrans (temps en millisecondes). */
 export function convertirAlerte(a) {
   return {
@@ -40,7 +53,7 @@ export function convertirAlerte(a) {
     fin: a.fin ? a.fin * 1000 : null,
     assignee: a.assignee_a ?? a.assignee ?? null,
     raison: a.raison, action: a.action,
-    facteurs: a.facteurs || [], justifiee: a.justifiee,
+    facteurs: (a.facteurs || []).map(texteFacteur), justifiee: a.justifiee,
     tMesuree: a.t_mesuree ?? a.tMesuree ?? null,
     tAttendue: a.t_attendue ?? a.tAttendue ?? null,
     score: a.score ?? null,
@@ -141,6 +154,8 @@ export const SourceExemple = {
   },
   async rapport() { return D_EXEMPLE.rapport; },
   async cameras() { return D_EXEMPLE.cameras; },
+  async contours() { return { contours: [] }; },
+  async enregistrerContours() { throw new Error(SERVEUR_NECESSAIRE); },
   async serie(equipement, options) { return D_EXEMPLE.serie(equipement, options); },
   async action() { return { simule: true }; },
   async modele() { return D_EXEMPLE.modele; },
@@ -309,6 +324,12 @@ export function SourceServeur(base = '') {
 
     async rapport() { return lire('/api/rapports/hebdomadaire'); },
     async cameras() { return lire('/api/cameras'); },
+    async contours(camera) {
+      return lire(`/api/cameras/${encodeURIComponent(camera)}/contours`);
+    },
+    async enregistrerContours(camera, contours) {
+      return appeler('PUT', `/api/cameras/${encodeURIComponent(camera)}/contours`, { contours });
+    },
 
     async serie(equipement, options = {}) {
       const heures = options.heures || 24;
@@ -472,7 +493,9 @@ export async function chargerTout(source) {
     rapport, cameras,
     suspensions: suspensions.actives || [],
     inondation: suspensions.inondation || null,
-    maintenant: source.mode === 'exemple' ? D_EXEMPLE.MAINTENANT : Date.now(),
+    // Recalculé à chaque lecture : figé au chargement, il donnait « -1 h -2 »
+    // ou « à l'instant » à des alertes vieilles de plusieurs heures.
+    get maintenant() { return source.mode === 'exemple' ? D_EXEMPLE.MAINTENANT : Date.now(); },
     derniereErreur: null,
     serie: (equipement, options) => source.serie(equipement, options),
     ecouter: (...arguments_) => source.ecouter(...arguments_),
@@ -485,6 +508,9 @@ export async function chargerTout(source) {
     essai: (demande) => source.essai(demande),
     entrainer: (par) => source.entrainer(par),
     mettreEnService: (version, par) => source.mettreEnService(version, par),
+    chargerRapport: () => source.rapport(),
+    contours: (camera) => source.contours(camera),
+    enregistrerContours: (camera, contours) => source.enregistrerContours(camera, contours),
     utilisateurs: () => source.utilisateurs(),
     creerUtilisateur: (fiche) => source.creerUtilisateur(fiche),
     modifierUtilisateur: (identifiant, changements) => source.modifierUtilisateur(identifiant, changements),

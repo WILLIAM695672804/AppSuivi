@@ -32,19 +32,19 @@ def test_signal_jumeau():
 def test_phrase_ecart_lisible():
     texte = phrase_raison(etat(s1=6.0), "Le moteur de l'élévateur",
                           {"charge_pct": 75, "t_ambiante": 31.2, "etat_marche": 1})
-    assert "18.0 °C plus chaud que d'habitude" in texte, texte
-    assert "charge de 75 %" in texte and "ambiance de 31.2 °C" in texte, texte
+    assert "18,0 °C plus chaud que d'habitude" in texte, texte
+    assert "charge de 75 %" in texte and "ambiance de 31,2 °C" in texte, texte
     assert texte.endswith("."), texte
 
 
 def test_phrase_pente():
     texte = phrase_raison(etat(s1=1.2, s2=0.8), "La résistance")
-    assert "monte de 0.8 °C par minute" in texte, texte
+    assert "monte de 0,8 °C par minute" in texte, texte
 
 
 def test_phrase_jumeau():
     texte = phrase_raison(etat(s1=1.0, s3=14.0), "La phase B")
-    assert "14.0 °C plus chaud que les équipements identiques" in texte, texte
+    assert "14,0 °C plus chaud que les équipements identiques" in texte, texte
 
 
 def test_duree_mentionnee():
@@ -77,6 +77,32 @@ def test_explication_complete():
     assert set(resultat) == {"signal", "raison", "action", "facteurs"}
     assert resultat["signal"] == "ecart"
     assert resultat["facteurs"], resultat
+
+
+def test_pente_ignoree_jamais_donnee_pour_raison():
+    """Montée rapide mais température sous l'attendu : le détecteur ignore la
+    pente (s2_signal = 0) ; l'explication ne doit pas la désigner."""
+    from ia.explication import signal_dominant
+    etat = {"s1_ecart_normalise": 2.2, "s2_pente": 5.0, "s2_signal": 0.0,
+            "s3_ecart_jumeau": 0.0, "s3_signal": 0.0}
+    assert signal_dominant(etat) == "ecart"
+
+
+def test_la_source_du_niveau_est_dite():
+    from ia.explication import phrase_raison
+    etat = {"t_mesuree": 90.0, "t_attendue": 80.0, "s1_ecart_normalise": 1.2,
+            "s2_pente": 0.4, "s2_signal": 0.8, "s3_ecart_jumeau": 0.0, "s3_signal": 0.0,
+            "source_niveau": "risque", "risque_pourcentage": 81, "risque_seuil": 120,
+            "risque_horizon_min": 30}
+    assert "prévision : 81 %" in phrase_raison(etat, "La chaudière")
+
+
+def test_detecteur_nomme_le_seuil_fixe():
+    from ia.detection import DetecteurEquipement
+    detecteur = DetecteurEquipement("EQ", seuil_fixe_inspection=100, seuil_fixe_urgence=120)
+    etat = detecteur.traiter(0, 125.0, 124.0)
+    assert etat["niveau"] == "urgence" and etat["source_niveau"] == "seuil_fixe"
+    assert "s2_signal" in etat and "s3_signal" in etat
 
 
 if __name__ == "__main__":

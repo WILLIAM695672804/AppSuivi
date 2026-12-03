@@ -24,17 +24,29 @@ import SuiviTemperatures from './ecrans/SuiviTemperatures.jsx';
 import ConsoleSysteme from './ecrans/systeme/ConsoleSysteme.jsx';
 import TableauDeBord from './ecrans/TableauDeBord.jsx';
 import { FournisseurDonnees } from './services/donnees.jsx';
-import { ecrireAdresse, entreeMenu, lireAdresse, titrePage } from './services/routeur.js';
+import { droitDe, ecrireAdresse, entreeMenu, lireAdresse, titrePage } from './services/routeur.js';
 import {
   chargerTout, choisirSource, convertirAlerte, SESSION_EXPIREE,
 } from './services/service.js';
 import {
   connecterServeur, deconnecterServeur, estConsoleSysteme, fermerSession, lireSession,
-  ouvrirSession, sessionServeur, validerCode,
+  ouvrirSession, peut, sessionServeur, validerCode,
 } from './services/session.js';
-import { StatusBanner } from './systeme.js';
+import { Button, EmptyState, StatusBanner } from './systeme.js';
 
 const DELAI_AFFICHAGE_MS = 250;
+
+function AccesRefuse({ aller }) {
+  return (
+    <div className="ecran">
+      <EmptyState title="Écran réservé" tone="neutral"
+        action={<Button variant="secondary" onClick={() => aller('tableau')}>
+          Revenir au tableau de bord</Button>}>
+        Votre rôle ne donne pas accès à cet écran.
+      </EmptyState>
+    </div>
+  );
+}
 
 const ECRANS = {
   tableau: TableauDeBord,
@@ -102,6 +114,12 @@ export default function App() {
   }, []);
 
   useEffect(() => () => clearTimeout(attenteAffichage.current), []);
+
+  // Les durées (« il y a 12 min ») avancent même quand aucune mesure n'arrive.
+  useEffect(() => {
+    const minuteur = setInterval(rafraichir, 30000);
+    return () => clearInterval(minuteur);
+  }, [rafraichir]);
 
   // Choix de la source, puis reprise de la session éventuelle.
   useEffect(() => {
@@ -238,7 +256,10 @@ export default function App() {
     );
   }
 
-  const Ecran = ECRANS[ecran] || NonTrouve;
+  // Un écran réservé ne s'affiche pas sur simple adresse : le serveur refuse
+  // déjà ses données, l'interface refuse l'écran lui-même.
+  const droitManquant = droitDe(ecran) && !peut(session, droitDe(ecran));
+  const Ecran = droitManquant ? AccesRefuse : (ECRANS[ecran] || NonTrouve);
 
   return (
     <FournisseurDonnees donnees={{ ...donnees, session, version }}>

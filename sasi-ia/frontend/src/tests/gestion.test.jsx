@@ -32,7 +32,7 @@ describe('mise en sommeil depuis la fiche équipement (A-02)', () => {
     fireEvent.click(confirmer);
     await waitFor(() => expect(donnees.suspensionDe(id)).not.toBeNull());
     rerender(<Rendu donnees={{ ...donnees }}><FicheEquipement id={id} aller={vi.fn()} /></Rendu>);
-    expect(screen.getByText(/En sommeil jusqu’à/)).toBeInTheDocument();
+    expect(screen.getByText(/En sommeil jusqu’(à|au)/)).toBeInTheDocument();
     expect(screen.getByText(/urgence sur seuil fixe, qui passe toujours/)).toBeInTheDocument();
     await donnees.suspendre('sommeil', id, { actif: false });
   });

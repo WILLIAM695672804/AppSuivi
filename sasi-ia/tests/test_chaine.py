@@ -6,10 +6,18 @@ les commandes dans l'autre sens. Aucun logiciel à installer.
 """
 
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+# Les clôtures jouées ici produisent des retours du terrain : ils doivent aller
+# dans un dossier jetable, jamais dans retours/ (données d'apprentissage réelles).
+# Sans cela, chaque passage des tests y ajoutait un retour signé « agent ».
+os.environ["SASI_RETOURS"] = tempfile.mkdtemp(prefix="sasi-chaine-retours-")
+os.environ.setdefault("SASI_AUDIT", str(Path(os.environ["SASI_RETOURS"]) / "audit.jsonl"))
 
 from ia.site import Site
 from outils.verifier_chaine import EQUIPEMENT, Courtier, monter, jouer

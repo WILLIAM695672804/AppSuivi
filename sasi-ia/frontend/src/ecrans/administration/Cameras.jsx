@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import Panneau from '../../composants/Panneau.jsx';
 import { useDonnees } from '../../services/donnees.jsx';
@@ -58,6 +58,39 @@ export default function Cameras() {
   const [contours, setContours] = useState({});          // par caméra
   const [choisi, setChoisi] = useState(null);
   const [aSupprimer, setASupprimer] = useState(null);
+  const [message, setMessage] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+  const [rechargement, setRechargement] = useState(0);
+  // Dernière image réelle de la caméra, si le serveur en a reçu une.
+  const [image, setImage] = useState(null);
+  useEffect(() => {
+    if (!camera || D.mode !== 'serveur') return undefined;
+    let vivant = true;
+    let adresse = null;
+    fetch(`/api/cameras/${encodeURIComponent(camera)}/image`, { credentials: 'same-origin' })
+      .then(async (reponse) => {
+        if (!vivant || !reponse.ok) { if (vivant) setImage(null); return; }
+        adresse = URL.createObjectURL(await reponse.blob());
+        if (vivant) {
+          setImage({ adresse, simulee: reponse.headers.get('X-Sasi-Simulee') === '1',
+            instant: Number(reponse.headers.get('X-Sasi-Instant')) * 1000 });
+        }
+      })
+      .catch(() => { if (vivant) setImage(null); });
+    return () => { vivant = false; if (adresse) URL.revokeObjectURL(adresse); };
+  }, [camera, D.mode]);
+
+  // Contours déjà enregistrés pour cette caméra : le point de départ du tracé.
+  useEffect(() => {
+    if (!camera || !D.contours) return undefined;
+    let vivant = true;
+    D.contours(camera).then((fiche) => {
+      if (!vivant) return;
+      setContours((anciens) => ({ ...anciens, [camera]: (fiche?.contours || []).map((c, i) => ({
+        id: `E-${i + 1}`, equipement: c.equipement, points: c.points })) }));
+    }).catch(() => {});
+    return () => { vivant = false; };
+  }, [camera, rechargement]);
 
   const choisie = cameras.find((c) => c.id === camera);
   const liste = useMemo(
@@ -119,6 +152,25 @@ export default function Cameras() {
 
   const contourChoisi = tracés.find((c) => c.id === choisi);
 
+  const enregistrer = async () => {
+    setMessage(null);
+    const orphelins = tracés.filter((c) => !c.equipement);
+    if (orphelins.length) {
+      setMessage(`${orphelins.length} contour(s) sans équipement : associez-les d’abord.`);
+      return;
+    }
+    setEnvoi(true);
+    try {
+      const fiche = await D.enregistrerContours(camera,
+        tracés.map((c) => ({ equipement: c.equipement, points: c.points })));
+      setMessage(`${fiche.contours.length} contour(s) enregistré(s) pour ${camera}.`);
+    } catch (souci) {
+      setMessage(souci.message || String(souci));
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
   return (
     <div className="onglet-contenu">
       <div className="filtres">
@@ -153,6 +205,14 @@ export default function Cameras() {
             </div>
           )}
         >
+          <p className="note">
+            {image
+              ? `Dernière image reçue${image.simulee ? ' (jumeau numérique)' : ''}, à ${
+                new Date(image.instant).toLocaleTimeString('fr-FR', { hour: '2-digit',
+                  minute: '2-digit' })}.`
+              : 'Image d’illustration : aucune image n’a encore été reçue de cette caméra. '
+                + 'Tracez les contours dès que la caméra envoie la sienne.'}
+          </p>
           <svg
             className={`image-thermique${mode === 'tracer' ? ' image-tracage' : ''}`}
             viewBox={`0 0 ${LARGEUR} ${HAUTEUR}`}
@@ -160,7 +220,10 @@ export default function Cameras() {
             role="img"
             aria-label={`Image thermique de ${choisie.id}`}
           >
-            <ImageThermique taches={taches} />
+            {image ? (
+              <image href={image.adresse} x="0" y="0" width={LARGEUR} height={HAUTEUR}
+                preserveAspectRatio="none" />
+            ) : <ImageThermique taches={taches} />}
 
             {tracés.map((contour) => {
               const boite = boiteEnglobante(contour.points);
@@ -260,10 +323,15 @@ export default function Cameras() {
           </Panneau>
 
           <div className="boutons-ligne">
-            <Button variant="primary" disabled={!tracés.length}>Enregistrer les contours</Button>
+            <Button variant="primary" disabled={!tracés.length || envoi} onClick={enregistrer}>
+              {envoi ? 'Enregistrement…' : 'Enregistrer les contours'}
+            </Button>
             <Button variant="quiet" onClick={() => { setContours({ ...contours, [camera]: [] });
-              setChoisi(null); }}>Annuler les modifications</Button>
+              setChoisi(null); setMessage(null); setRechargement((n) => n + 1); }}>
+              Annuler les modifications
+            </Button>
           </div>
+          {message && <p className="note" role="status">{message}</p>}
         </div>
       </div>
 

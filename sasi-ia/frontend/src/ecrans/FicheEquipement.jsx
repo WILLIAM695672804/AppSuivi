@@ -44,7 +44,14 @@ export default function FicheEquipement({ id, aller }) {
   const attendue = donnees?.attendu.length ? donnees.attendu[donnees.attendu.length - 1].v : null;
   const ecart = (derniere !== null && attendue !== null) ? derniere - attendue : null;
   const passees = D.historique.filter((a) => a.equipement === id);
-  const bonEtat = eq.niveau === 'normal';
+  // « Va bien » exige aussi un écart modeste : un équipement à forte dispersion
+  // habituelle peut rester sans alerte avec +24 °C, ce qui ne se dit pas « bien ».
+  const amplitude = Math.max((eq.plageHaute ?? 0) - (eq.plageBasse ?? 0), 20);
+  const ecartNotable = ecart !== null && Math.abs(ecart) >= Math.max(5, 0.1 * amplitude);
+  const bonEtat = eq.niveau === 'normal' && !ecartNotable;
+  const titreEtat = bonEtat ? 'Cet équipement va bien, et voici pourquoi'
+    : eq.niveau === 'normal' ? `Aucune alerte, mais un écart de ${signe(ecart)} °C à suivre`
+      : 'État actuel';
 
   return (
     <div className="ecran">
@@ -76,7 +83,7 @@ export default function FicheEquipement({ id, aller }) {
 
       <div className="deux-colonnes">
         <div>
-          <Panneau titre={bonEtat ? 'Cet équipement va bien, et voici pourquoi' : 'État actuel'}>
+          <Panneau titre={titreEtat}>
             <div className="compteurs compteurs-trois">
               <StatCard label="Mesurée" size="lg" unit="°C" level={eq.niveau}
                 value={derniere === null ? '—' : formatTemperature(derniere)} />
@@ -87,6 +94,12 @@ export default function FicheEquipement({ id, aller }) {
                 delta={ecart === null ? undefined
                   : { text: `${signe(ecart)} °C`, direction: ecart >= 0 ? 'up' : 'down' }} />
             </div>
+            {eq.niveau === 'normal' && ecartNotable && (
+              <p className="note">
+                L’IA n’alerte qu’au-delà de l’écart habituel de cet équipement, confirmé dans
+                la durée. Cet écart reste en deçà, mais mérite un coup d’œil.
+              </p>
+            )}
             <ReglageSeuils equipement={eq} mesuree={derniere} attendue={attendue} />
           </Panneau>
 

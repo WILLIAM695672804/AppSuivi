@@ -230,6 +230,16 @@ def test_api_sfpp():
     assert "versions" in technicien.get("/api/sfpp/modele").json()
 
 
+def test_probabilite_et_seuil_lisibles():
+    """« urgence » à côté de « 0 % » : la phrase doit montrer la décimale et le seuil."""
+    from sfpp.service import _motif_du_niveau, _pourcent
+    assert _pourcent(0.00397) == "0,4 %" and _pourcent(0.43) == "43 %"
+    seuils = {"p5": 0.0033, "p15": 0.007, "p30": 0.0143}
+    assert "0,3 %" in _motif_du_niveau("urgence", {"p5": 0.004}, seuils)
+    motif = _motif_du_niveau("inspection", {"p5": 0.001, "p15": 0.008, "p30": 0.01}, seuils)
+    assert "15 min" in motif and "30 min" not in motif
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     echecs = 0

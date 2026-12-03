@@ -11,7 +11,7 @@
   3. entraînement des modules A, B, C et de la fusion, par équipement ;
   4. seuils d'alerte choisis sur la validation (sensibilité visée 95 %) ;
   5. évaluation sur le test indépendant, comparée à Isolation Forest et XGBoost ;
-  6. rapport dans resultats/rapport_sfpp01.md et version des modèles.
+  6. rapport dans resultats/rapport_sfpp01_sfpp.md et version des modèles.
 """
 
 import argparse
@@ -222,7 +222,9 @@ def main():
         print(f"  test : {json.dumps(resultats[e]['evenements'], ensure_ascii=False)}")
     texte = rapport_markdown(site, vars(args), decoupage, resultats, informations)
     (RACINE / "resultats").mkdir(exist_ok=True)
-    chemin = RACINE / "resultats" / f"rapport_{site.identifiant.lower()}.md"
+    # « _sfpp » : sans ce suffixe, le rapport écrasait celui du modèle de
+    # température du même site (lancer_site.py écrit rapport_<site>.md).
+    chemin = RACINE / "resultats" / f"rapport_{site.identifiant.lower()}_sfpp.md"
     chemin.write_text(texte, encoding="utf-8")
     resume = {e: {"sensibilite_evenements": r["evenements"]["sensibilite"],
                   "faux_positifs_par_semaine": r["evenements"]["faux_positifs_par_semaine"],

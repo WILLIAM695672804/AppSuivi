@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -83,5 +83,32 @@ describe('administration · utilisateurs', () => {
     await afficher(Utilisateurs);
     fireEvent.click(screen.getAllByText('Désactiver')[0]);
     expect(screen.getByRole('dialog', { name: 'Désactiver le compte' })).toBeInTheDocument();
+  });
+});
+
+describe('administration · enregistrement des contours', () => {
+  it('envoie les contours tracés au serveur', async () => {
+    const donnees = await chargerTout(SourceExemple);
+    const enregistrerContours = vi.fn().mockResolvedValue({ contours: [{}] });
+    render(
+      <FournisseurDonnees donnees={{ ...donnees, enregistrerContours,
+        contours: vi.fn().mockResolvedValue({ contours: [] }),
+        session: { nom: 'Admin', role: 'administrateur' } }}>
+        <Cameras />
+      </FournisseurDonnees>,
+    );
+    fireEvent.click(screen.getByText('Tracer un contour'));
+    const image = screen.getByRole('img', { name: /Image thermique/ });
+    image.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 480 });
+    [[100, 100], [200, 100], [200, 200]].forEach(([clientX, clientY]) => {
+      fireEvent.click(image, { clientX, clientY });
+    });
+    fireEvent.click(screen.getByText('Terminer le contour'));
+    fireEvent.click(screen.getByText('Enregistrer les contours'));
+    await waitFor(() => expect(enregistrerContours).toHaveBeenCalled());
+    const [camera, contours] = enregistrerContours.mock.calls[0];
+    expect(camera).toBeTruthy();
+    expect(contours[0].points).toEqual([[100, 100], [200, 100], [200, 200]]);
+    expect(await screen.findByText(/contour\(s\) enregistré/)).toBeInTheDocument();
   });
 });

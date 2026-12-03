@@ -56,6 +56,7 @@ REGLES = [
     ("POST", r"/api/modele/essai", "administrer", "essai"),
     ("POST", r"/api/modele/versions/[^/]+/en-service", "administrer", "mettre_en_service"),
     ("POST", r"/api/modele/seuils", "administrer", "calibrer_seuils"),
+    ("PUT", r"/api/cameras/[^/]+/contours", "administrer", "enregistrer_contours"),
 
     ("GET", r"/api/utilisateurs", "comptes", None),
     ("POST", r"/api/utilisateurs", "comptes", "creer_compte", SENSIBLE),

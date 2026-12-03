@@ -56,6 +56,8 @@ SUJET_JUGEMENTS = f"sasi/{SITE.identifiant}/interne/jugements"
 
 
 REGISTRE = Registre(SITE)
+from api.contours import RegistreContours  # noqa: E402
+CONTOURS = RegistreContours(SITE)
 ABONNES = set()
 BOUCLE = None
 CLIENT_MQTT = None
@@ -1141,22 +1143,127 @@ def lire_cameras():
                 if identifiant in cameras:
                     cameras[identifiant].update({"modele": modele, "adresse": reseau,
                                                  "distance": distance, "emissivite": emissivite})
-            curseur.execute("SELECT camera, count(*) FROM zone_image GROUP BY camera")
-            for identifiant, nombre in curseur.fetchall():
-                if identifiant in cameras:
-                    cameras[identifiant]["contours"] = nombre
+    for identifiant, fiche in cameras.items():
+        fiche["contours"] = CONTOURS.nombre(identifiant)
     return sorted(cameras.values(), key=lambda c: c["id"])
+
+
+class DemandeContours(BaseModel):
+    contours: list[dict] = Field(max_length=50)
+
+
+@app.get("/api/cameras/{camera}/image")
+def image_camera(camera: str):
+    """Dernière image reçue de la caméra, pour tracer les contours sur le vrai champ."""
+    image = REGISTRE.images.get(camera)
+    if image is None:
+        raise HTTPException(404, "Aucune image reçue de cette caméra.")
+    return Response(image["octets"], media_type=f"image/{image.get('format', 'png')}", headers={
+        "X-Sasi-Instant": str(image.get("secondes")),
+        "X-Sasi-Simulee": "1" if image.get("simulee") else "0"})
+
+
+@app.get("/api/cameras/{camera}/contours")
+def lire_contours(camera: str):
+    if camera not in {SITE.camera(e) for e in SITE.liste()}:
+        raise HTTPException(404, "Caméra inconnue")
+    return CONTOURS.lire(camera)
+
+
+@app.put("/api/cameras/{camera}/contours")
+def enregistrer_contours(camera: str, demande: DemandeContours, requete: Request):
+    """Contours tracés à l'écran : validés, conservés, recopiés en base."""
+    try:
+        fiche = CONTOURS.enregistrer(camera, demande.contours, auteur(requete))
+    except KeyError:
+        raise HTTPException(404, "Caméra inconnue")
+    except ValueError as souci:
+        raise HTTPException(400, str(souci))
+    if ADRESSE_BASE:
+        try:
+            import psycopg
+            with psycopg.connect(ADRESSE_BASE) as connexion, connexion.cursor() as curseur:
+                curseur.execute("DELETE FROM zone_image WHERE camera = %s", (camera,))
+                for contour in fiche["contours"]:
+                    curseur.execute(
+                        "INSERT INTO zone_image (equipement, camera, contour) VALUES (%s, %s, %s)",
+                        (contour["equipement"], camera, json.dumps(contour["points"])))
+        except Exception as souci:                  # le fichier fait foi
+            print(f"Base : contours non recopiés ({souci})", flush=True)
+    return fiche
+
+
+def _minutes_mesurees(depuis, fin):
+    """{camera: minutes ayant reçu au moins une mesure}, et le début réel du relevé.
+
+    En base : toute la période. Sans base : la mémoire du serveur (environ
+    11 h par équipement), donc depuis la plus ancienne mesure qu'elle garde.
+    """
+    par_camera = {}
+    debut_releve = depuis
+    if ADRESSE_BASE:
+        import psycopg
+        with psycopg.connect(ADRESSE_BASE) as connexion, connexion.cursor() as curseur:
+            curseur.execute(
+                "SELECT DISTINCT equipement, floor(extract(epoch FROM horodatage) / 60) "
+                "FROM mesure WHERE horodatage >= to_timestamp(%s) AND horodatage < to_timestamp(%s)",
+                (depuis, fin))
+            for equipement, minute in curseur.fetchall():
+                if equipement in SITE.equipements:
+                    par_camera.setdefault(SITE.camera(equipement), set()).add(int(minute))
+        return par_camera, debut_releve, "base"
+    plus_ancien = fin
+    for equipement, points in REGISTRE.series.items():
+        if equipement not in SITE.equipements:
+            continue
+        for point in points:
+            instant = point.get("secondes")
+            if instant is None or not depuis <= instant < fin:
+                continue
+            plus_ancien = min(plus_ancien, instant)
+            par_camera.setdefault(SITE.camera(equipement), set()).add(int(instant // 60))
+    return par_camera, max(depuis, plus_ancien), "memoire"
+
+
+def _disponibilite(depuis, fin):
+    """Part du temps où chaque caméra a mesuré : (globale en %, détail, origine)."""
+    try:
+        par_camera, debut_releve, origine = _minutes_mesurees(depuis, fin)
+    except Exception as souci:
+        print(f"Disponibilité non calculée : {souci}", flush=True)
+        return None, [], None
+    attendues = max(int((fin - debut_releve) // 60), 1)
+    cameras = sorted({SITE.camera(e) for e in SITE.liste()})
+    detail = []
+    for camera in cameras:
+        mesurees = min(len(par_camera.get(camera, ())), attendues)
+        manque = attendues - mesurees
+        detail.append({"camera": camera, "disponibilite": round(100 * mesurees / attendues, 1),
+                       "sansMesure": f"{manque // 60} h {manque % 60:02d}"})
+    if not par_camera:
+        return None, detail, origine
+    globale = round(sum(l["disponibilite"] for l in detail) / len(detail), 1)
+    return globale, detail, origine
 
 
 @app.get("/api/rapports/hebdomadaire")
 def rapport_hebdomadaire(jours: int = 7):
-    """Bilan de la période : alertes, délais, équipements exposés."""
-    depuis = time.time() - jours * 86400
-    alertes = [a for a in REGISTRE.liste_alertes() if (a.get("debut") or 0) >= depuis]
+    """Bilan de la période : alertes, délais de prise en charge, disponibilité."""
+    from alertes.performance import _delai_acquittement
+
+    fin = time.time()
+    depuis = fin - jours * 86400
+    toutes = REGISTRE.liste_alertes()
+    alertes = [a for a in toutes if (a.get("debut") or 0) >= depuis]
+    precedentes = sum(1 for a in toutes if depuis - jours * 86400 <= (a.get("debut") or 0) < depuis)
+    disponibilite, cameras, origine = _disponibilite(depuis, fin)
+    note = ("Disponibilité calculée sur la mémoire du serveur (sans base de données) : "
+            "elle ne couvre que les dernières heures." if origine == "memoire" else None)
     if not alertes:
-        return {"periode": f"{jours} derniers jours", "alertes": 0, "alertesPrecedentes": 0,
-                "delaiMedian": None, "delaiMaximum": None, "justifiees": 0,
-                "disponibilite": None, "parZone": [], "exposes": [], "cameras": []}
+        return {"periode": f"{jours} derniers jours", "alertes": 0,
+                "alertesPrecedentes": precedentes, "delaiMedian": None, "delaiMaximum": None,
+                "justifiees": 0, "disponibilite": disponibilite, "parZone": [], "exposes": [],
+                "cameras": cameras, "note": note}
 
     par_zone, par_equipement = {}, {}
     for alerte in alertes:
@@ -1168,17 +1275,25 @@ def rapport_hebdomadaire(jours: int = 7):
             "equipement": equipement, "alertes": 0, "niveau": alerte["niveau"], "duree": "—"})
         fiche["alertes"] += 1
 
+    # délai entre l'ouverture de l'alerte et sa prise en charge, en minutes
+    delais = sorted(d / 60 for d in (_delai_acquittement(a) for a in alertes)
+                    if d is not None and d >= 0)
+    if delais:
+        milieu = len(delais) // 2
+        mediane = delais[milieu] if len(delais) % 2 else (delais[milieu - 1] + delais[milieu]) / 2
     return {
         "periode": f"{jours} derniers jours",
         "alertes": len(alertes),
-        "alertesPrecedentes": 0,
-        "delaiMedian": None,
-        "delaiMaximum": None,
+        "alertesPrecedentes": precedentes,
+        "delaiMedian": round(mediane) if delais else None,
+        "delaiMaximum": round(delais[-1]) if delais else None,
+        "priseEnCharge": len(delais),
         "justifiees": sum(1 for a in alertes if a.get("justifiee")),
-        "disponibilite": None,
+        "disponibilite": disponibilite,
         "parZone": sorted(par_zone.values(), key=lambda l: l["zone"]),
         "exposes": sorted(par_equipement.values(), key=lambda l: -l["alertes"])[:5],
-        "cameras": [],
+        "cameras": cameras,
+        "note": note,
     }
 
 
@@ -1666,8 +1781,10 @@ def lire_causes():
     from ia import causes
     return {"signatures": {t: {"libelle": e["libelle"], "action": e["action"]}
                            for t, e in causes.BIBLIOTHEQUE.items()},
-            "par_famille": {f: list(r) for f, r in causes.PAR_FAMILLE.items()},
-            "froid": list(causes.FROID)}
+            # {famille: {défaut: [part de la plage, plancher en °C]}} : l'écran en a besoin
+            "par_famille": {f: {t: list(v) for t, v in r.items()}
+                            for f, r in causes.PAR_FAMILLE.items()},
+            "froid": {t: list(v) for t, v in causes.FROID.items()}}
 
 
 @app.get("/api/questions")
@@ -1743,7 +1860,8 @@ def modele_sfpp():
     dossier = MoteurPredictif._dossier(SITE, None)
     registre = dossier / "versions.json"
     versions = json.loads(registre.read_text("utf-8")) if registre.exists() else []
-    rapport = RACINE / "resultats" / f"rapport_{SITE.identifiant.lower()}.md"
+    # le rapport du moteur SFPP, jamais celui du modèle de température du site
+    rapport = RACINE / "resultats" / f"rapport_{SITE.identifiant.lower()}_sfpp.md"
     from sfpp import gmao
     return {"versions": versions,
             "en_service": next((v["version"] for v in versions if v["en_service"]), None),

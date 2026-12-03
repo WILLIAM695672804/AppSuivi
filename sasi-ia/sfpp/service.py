@@ -61,6 +61,31 @@ def niveau_de(prediction, seuils):
     return "normal"
 
 
+def _pourcent(p):
+    """« 0,4 % » plutôt que « 0 % » : les seuils de ce moteur sont souvent sous 1 %."""
+    valeur = 100 * float(p)
+    texte = f"{valeur:.1f}" if valeur < 10 else f"{valeur:.0f}"
+    return texte.replace(".", ",") + " %"
+
+
+def _motif_du_niveau(niveau, prediction, seuils):
+    """Pourquoi ce niveau : le seuil franchi, choisi sur la validation pour anticiper
+    95 % des départs de feu (choisir_seuil_evenements). Sans cette phrase, « urgence » à côté de « 0,4 % » paraît absurde."""
+    if niveau == "urgence" and "p5" in seuils:
+        return (f" Urgence : la probabilité à 5 min dépasse le seuil de ce modèle "
+                f"({_pourcent(seuils['p5'])}), réglé pour anticiper 95 % des départs de feu "
+                "de la validation (sfpp/validation.py).")
+    if niveau == "inspection":
+        franchis = [f"{h} min ({_pourcent(seuils[f'p{h}'])})" for h in (15, 30)
+                    if f"p{h}" in seuils and prediction[f"p{h}"] >= seuils[f"p{h}"]]
+        if franchis:
+            return " Inspection : seuil franchi à " + " et ".join(franchis) + "."
+    if niveau == "surveillance":
+        return (f" Surveillance : classe {prediction['classe']} avec une anomalie "
+                "mesurée, sans seuil de probabilité franchi.")
+    return ""
+
+
 class ServiceSFPP:
     def __init__(self, site, moteur, publier=None, depot=None, journal=print):
         self.site = site
@@ -143,7 +168,9 @@ class ServiceSFPP:
         if modele is None or len(self.historique[equipement]) < LONGUEUR:
             return None
         tableau = self._tableau(equipement)
-        sortie = modele.predire(tableau)
+        # Incertitude de la dernière minute : sans elle, la confiance publiée
+        # était toujours « élevée » (dispersion des arbres comptée pour zéro).
+        sortie = modele.predire(tableau, incertitude="derniere")
         derniere = sortie.iloc[-1]
         instant = float(tableau.index[-1])
         prediction = {
@@ -192,10 +219,11 @@ class ServiceSFPP:
     def _transmettre_niveau(self, equipement, niveau, prediction, modele, tableau):
         nom = self.site.nom_equipement(equipement)
         scenario = prediction["scenario_libelle"]
-        raison = (f"{nom} : probabilité de départ de feu {round(100 * prediction['p30'])} % "
-                  f"dans les 30 minutes (5 min : {round(100 * prediction['p5'])} %), "
+        raison = (f"{nom} : probabilité de départ de feu {_pourcent(prediction['p30'])} "
+                  f"dans les 30 minutes (5 min : {_pourcent(prediction['p5'])}), "
                   f"classe {prediction['classe']}, confiance {prediction['confiance']}."
-                  + (f" Scénario probable : {scenario}." if scenario else ""))
+                  + (f" Scénario probable : {scenario}." if scenario else "")
+                  + _motif_du_niveau(niveau, prediction, modele.seuils))
         try:
             facteurs = [{"variable": v, "part": round(p, 3)} for v, p in modele.expliquer(tableau)]
         except Exception:
@@ -206,7 +234,7 @@ class ServiceSFPP:
                    "t_mesuree": prediction.get("prevision_5min"),
                    "raison": raison if niveau != "normal" else f"{nom} : risque revenu à la normale.",
                    "action": prediction["action"], "facteurs": facteurs,
-                   "risque": round(100 * prediction["p30"]), "risque_horizon_min": 30,
+                   "risque": round(100 * prediction["p30"], 1), "risque_horizon_min": 30,
                    "risque_raison": raison,
                    "cause": scenario, "cause_probabilite": prediction["proba_classe"],
                    "action_cause": ACTIONS.get(prediction["scenario"])}

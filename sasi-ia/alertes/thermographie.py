@@ -17,6 +17,10 @@ from statistics import mean
 from ia.detection import NETA_PALIERS
 
 
+ORDRE_ETATS = {"critique": 0, "à inspecter": 1, "à surveiller": 2, "conforme": 3,
+               "sans mesure": 4}
+
+
 def classe_neta(ecart):
     if ecart is None:
         return None
@@ -54,16 +58,33 @@ def calculer(site, series, alertes=(), interventions=(), suspensions=(), debut=N
         siennes = [a for a in alertes if a.get("equipement") == identifiant]
         bons = [b for b in interventions if b.get("equipement") == identifiant]
         t_max = max(valeurs) if valeurs else None
-        etat = "sans mesure"
+        etat, motif = "sans mesure", "Aucune mesure sur la période."
         if valeurs:
-            etat = "conforme"
+            etat, motif = "conforme", f"Maximum dans la plage normale ({basse} à {haute} °C)."
             if t_max > haute:
-                etat = "à surveiller"
+                etat, motif = "à surveiller", f"Maximum au-dessus de la plage normale ({haute} °C)."
+            # Une température « dans la plage » peut être anormale pour le moment
+            # où elle est mesurée : l'IA l'a vu (écart à l'attendu). Une alerte
+            # d'inspection ou d'urgence justifiée, ou pas encore jugée, compte donc.
+            graves = [a for a in siennes if a.get("niveau") in ("inspection", "urgence")
+                      and a.get("justifiee") is not False]
+            if graves and ORDRE_ETATS[etat] > ORDRE_ETATS["à inspecter"]:
+                pire = max(graves, key=lambda a: a.get("niveau") == "urgence")
+                etat = "à inspecter"
+                motif = (f"Alerte {pire.get('niveau')} {pire.get('id', '')} sur la période"
+                         f"{', justifiée' if pire.get('justifiee') else ', non encore jugée'} : "
+                         "la température était anormale pour le moment, même dans la plage.")
             if (inspection is not None and t_max >= inspection) or classe_neta(ecart_neta) in (
                     "inspection", "urgence"):
                 etat = "à inspecter"
+                motif = (f"Seuil d'inspection atteint ({inspection} °C)."
+                         if inspection is not None and t_max >= inspection
+                         else f"Écart NETA de {ecart_neta:.1f} °C avec les composants semblables.")
             if (urgence is not None and t_max >= urgence) or classe_neta(ecart_neta) == "urgence":
                 etat = "critique"
+                motif = (f"Seuil d'urgence atteint ({urgence} °C)."
+                         if urgence is not None and t_max >= urgence
+                         else f"Écart NETA de {ecart_neta:.1f} °C : anomalie majeure.")
         lignes.append({
             "equipement": identifiant, "nom": site.nom_equipement(identifiant),
             "zone": site.zone(identifiant), "famille": site.famille(identifiant),
@@ -79,8 +100,9 @@ def calculer(site, series, alertes=(), interventions=(), suspensions=(), debut=N
             "interventions": len(bons),
             "suspensions": sum(1 for s in suspensions if identifiant in s.get("equipements", [])),
             "etat": etat,
+            "motif": motif,
         })
-    ordre = {"critique": 0, "à inspecter": 1, "à surveiller": 2, "conforme": 3, "sans mesure": 4}
+    ordre = ORDRE_ETATS
     lignes.sort(key=lambda l: (ordre[l["etat"]], l["zone"], l["equipement"]))
     periode_reelle = ((min(c[0] for c in couverture), max(c[1] for c in couverture))
                       if couverture else (None, None))

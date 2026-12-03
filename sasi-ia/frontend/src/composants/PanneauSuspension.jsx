@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 
 import { useDonnees } from '../services/donnees.jsx';
-import { heure } from '../services/format.js';
+import { date, heure } from '../services/format.js';
 import { peut } from '../services/session.js';
 import { Button, Dialog, Field, Select, StatusBanner, Textarea } from '../systeme.js';
 
@@ -17,6 +17,12 @@ const DUREES = {
   maintenance: [[240, '4 heures'], [480, '8 heures'], [1440, '24 heures'],
     [4320, '3 jours'], [10080, '7 jours (maximum)']],
 };
+
+/** « à 14 h 05 » le jour même, « au 04/12/2026 à 14 h 05 » sinon. */
+export function echeance(instant, maintenant = Date.now()) {
+  const memeJour = new Date(instant).toDateString() === new Date(maintenant).toDateString();
+  return memeJour ? `à ${heure(instant)}` : `au ${date(instant)} à ${heure(instant)}`;
+}
 
 /**
  * Suspension d'un équipement : maintenance ou mise en sommeil (A-02).
@@ -52,8 +58,8 @@ export default function PanneauSuspension({ equipement }) {
   return (
     <>
       {suspension && (
-        <StatusBanner kind="technique" title={`${LIBELLES[suspension.type]} jusqu’à ${
-          heure(suspension.fin_prevue * 1000)}`}>
+        <StatusBanner kind="maintenance" title={`${LIBELLES[suspension.type]} jusqu’${
+          echeance(suspension.fin_prevue * 1000)}`}>
           {suspension.motif} — décidé par {suspension.par}. Les alertes de cet équipement
           sont retenues, sauf urgence sur seuil fixe, qui passe toujours.
           {peutLever && (

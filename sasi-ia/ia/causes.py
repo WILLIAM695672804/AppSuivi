@@ -29,6 +29,11 @@ Python pur : tourne aussi sur le boîtier.
 import math
 
 SEUIL_INDETERMINE = 0.40
+# Deux signatures dont l'erreur de forme diffère de moins de 1 % de l'amplitude
+# sont indiscernables : la vraisemblance de l'intensité seule les départagerait.
+# C'est le cas d'une surchauffe de brûleur (montée en 20 min) et d'une rupture de
+# calorifuge (2 min) vues à travers 17 min d'inertie de chaudière : on le dit.
+ECART_INDISCERNABLE = 0.01
 TEMPERATURE_SOFTMAX = 0.06      # écart d'erreur relative qui divise la vraisemblance par e
 DISPERSION_INTENSITE = 0.8      # tolérance sur l'intensité, en logarithme népérien
 FENETRE_MAX_S = 12 * 3600
@@ -205,7 +210,23 @@ def classer(instants, ecarts, fiche, temps_montee_min=30):
     total = sum(poids.values())
     classement = sorted(((t, poids[t] / total, relatif, intensite)
                          for t, _, relatif, intensite in scores), key=lambda x: -x[1])
-    premier, probabilite = classement[0][0], classement[0][1]
+    premier, probabilite, erreur_premier = classement[0][0], classement[0][1], classement[0][2]
+    detail = [{"type": t, "libelle": BIBLIOTHEQUE[t]["libelle"],
+               "probabilite": round(p, 3), "erreur_relative": round(r, 3)}
+              for t, p, r, _ in classement]
+    rivaux = [t for t, _, r, _ in classement[1:]
+              if abs(r - erreur_premier) < ECART_INDISCERNABLE]
+    if rivaux:
+        groupe = [premier] + rivaux
+        noms = [BIBLIOTHEQUE[t]["libelle"].split(" :")[0].lower() for t in groupe]
+        actions = list(dict.fromkeys(BIBLIOTHEQUE[t]["action"] for t in groupe))
+        return {
+            "type": "ambigue", "candidats": groupe,
+            "libelle": "Causes indiscernables à ce stade : " + " ou ".join(noms),
+            "probabilite": round(sum(poids[t] for t in groupe) / total, 3),
+            "action": " Sinon : ".join(actions),
+            "causes": detail,
+        }
     determine = probabilite >= SEUIL_INDETERMINE
     return {
         "type": premier if determine else "indeterminee",
@@ -213,9 +234,7 @@ def classer(instants, ecarts, fiche, temps_montee_min=30):
                     else "Cause indéterminée : plusieurs signatures se ressemblent"),
         "probabilite": round(probabilite, 3),
         "action": BIBLIOTHEQUE[premier]["action"] if determine else None,
-        "causes": [{"type": t, "libelle": BIBLIOTHEQUE[t]["libelle"],
-                    "probabilite": round(p, 3), "erreur_relative": round(r, 3)}
-                   for t, p, r, _ in classement],
+        "causes": detail,
     }
 
 
@@ -223,7 +242,7 @@ def phrase(resultat):
     """« Friction de roulement probable (72 %). » pour la raison de l'alerte."""
     if not resultat:
         return None
-    if resultat["type"] == "indeterminee":
+    if resultat["type"] in ("indeterminee", "ambigue"):
         return resultat["libelle"] + "."
     nom = resultat["libelle"].split(" :")[0]
     return f"{nom} probable ({round(100 * resultat['probabilite'])} %)."

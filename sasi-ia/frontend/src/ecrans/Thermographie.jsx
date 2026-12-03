@@ -76,6 +76,8 @@ export default function Thermographie() {
               { key: 'interventions', label: 'Bons', numeric: true, align: 'right', width: 70 },
               { key: 'etat', label: 'État', width: 120,
                 render: (l) => <strong>{l.etat}</strong> },
+              { key: 'motif', label: 'Pourquoi',
+                render: (l) => <span className="cellule-raison">{l.motif || '—'}</span> },
             ]}
           />
           <p className="note">{rapport.reference}</p>

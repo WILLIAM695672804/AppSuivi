@@ -174,9 +174,10 @@ def evaluer_causes(detail):
     jugees = [d for d in detail if d["detectee"] and d.get("cause_type")]
     if not jugees:
         return None
-    determinees = [d for d in jugees if d["cause_type"] != "indeterminee"]
+    determinees = [d for d in jugees if d["cause_type"] not in ("indeterminee", "ambigue")]
     justes = [d for d in determinees if d["cause_type"] == d.get("type")]
+    ambigues = [d for d in jugees if d["cause_type"] == "ambigue"]
     return {"evaluees": len(jugees), "determinees": len(determinees),
-            "justes": len(justes),
+            "justes": len(justes), "ambigues": len(ambigues),
             "taux_juste_si_determinee": (len(justes) / len(determinees)) if determinees else None,
             "taux_juste_global": len(justes) / len(jugees)}

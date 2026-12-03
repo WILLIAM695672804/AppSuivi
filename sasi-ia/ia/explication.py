@@ -8,6 +8,8 @@ Trois éléments accompagnent chaque alerte (cahier des charges technique, 6.8) 
 Ce fichier n'utilise que Python : il peut tourner tel quel sur le boîtier.
 """
 
+import re
+
 SIGNAUX = ("ecart", "pente", "jumeau")
 
 # Action conseillée par famille et par signal dominant.
@@ -43,17 +45,51 @@ NOMS_ENTREES = {
     "plage_haute": "le haut de la plage normale de l'équipement",
 }
 
-SEUIL_PENTE_MENTION = 0.05      # °C/min : en dessous, inutile de parler de montée
+SEUIL_PENTE_MENTION = 0.05
+
+_DECIMALE = re.compile(r"(?<=\d)\.(?=\d)")
+
+
+def en_francais(phrase):
+    """« 12.3 °C » → « 12,3 °C » : virgule décimale, comme partout dans l'interface."""
+    return _DECIMALE.sub(",", phrase) if phrase else phrase      # °C/min : en dessous, inutile de parler de montée
 
 
 def signal_dominant(etat):
-    """Quel signal a déclenché l'alerte : écart, vitesse de montée ou voisin identique."""
+    """Quel signal a déclenché l'alerte : écart, vitesse de montée ou voisin identique.
+
+    Le classement reprend les signaux tels qu'ils entrent dans le score du
+    détecteur (s2_signal, s3_signal) : une pente ignorée faute d'écart, ou un
+    écart entre jumeaux neutralisé par la norme NETA, ne peut pas être donné
+    pour raison. Les anciens états, sans ces clés, gardent l'ancien calcul.
+    """
+    if etat.get("source_niveau") == "neta":
+        return "jumeau"
     classement = {
         "ecart": etat.get("s1_ecart_normalise", 0.0),
-        "pente": etat.get("s2_pente", 0.0) / 0.5,
-        "jumeau": etat.get("s3_ecart_jumeau", 0.0) / 4.0,
+        "pente": etat.get("s2_signal", etat.get("s2_pente", 0.0) / 0.5),
+        "jumeau": etat.get("s3_signal", etat.get("s3_ecart_jumeau", 0.0) / 4.0),
     }
     return max(classement, key=classement.get)
+
+
+def phrase_source(etat):
+    """Ce qui a fixé le niveau, quand ce n'est pas le score : la vraie raison."""
+    source = etat.get("source_niveau")
+    if source == "seuil_fixe":
+        return "Le seuil fixe de sécurité est atteint : ce niveau ne dépend pas de l'IA."
+    if source == "risque":
+        seuil = etat.get("risque_seuil")
+        return (f"Niveau fixé par la prévision : {etat.get('risque_pourcentage', 0)} % de "
+                f"probabilité d'atteindre {seuil:.0f} °C dans les "
+                f"{etat.get('risque_horizon_min') or 0:.0f} prochaines minutes."
+                if seuil is not None else "Niveau fixé par la prévision de montée.")
+    if source == "neta":
+        ecart = (etat.get("neta") or {}).get("ecart")
+        return ("Niveau fixé par le critère NETA : écart de "
+                f"{_arrondi(ecart)} °C avec les composants semblables, à charge égale."
+                if ecart is not None else "Niveau fixé par le critère NETA.")
+    return None
 
 
 def _arrondi(valeur, decimales=1):
@@ -96,7 +132,9 @@ def phrase_raison(etat, nom_equipement, contexte=None, duree_s=None):
         morceaux.append(f"depuis {minutes} min" if minutes < 60
                         else f"depuis {minutes // 60} h {minutes % 60:02d}")
 
-    return " ".join(morceaux).strip() + "."
+    phrase = " ".join(morceaux).strip() + "."
+    source = phrase_source(etat)
+    return en_francais(f"{phrase} {source}" if source else phrase)
 
 
 def facteurs_influents(contributions, entrees, nombre=3):
@@ -111,7 +149,8 @@ def facteurs_influents(contributions, entrees, nombre=3):
     for nom, valeur in couples[:nombre]:
         libelle = NOMS_ENTREES.get(nom, nom)
         sens = "augmente" if valeur > 0 else "diminue"
-        resultat.append(f"{libelle} {sens} la température attendue de {abs(round(valeur, 1))} °C")
+        resultat.append(en_francais(
+            f"{libelle} {sens} la température attendue de {abs(round(valeur, 1))} °C"))
     return resultat
 
 

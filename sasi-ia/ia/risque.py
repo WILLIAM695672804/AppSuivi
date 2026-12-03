@@ -198,7 +198,12 @@ def evaluer(temperature, seuil, historique, temps_montee_min=30, criticite=1,
 
 
 def expliquer(evaluation, nom_equipement="l'équipement"):
-    """Met le calcul en phrases, pour l'écran et pour le rapport."""
+    """Met le calcul en phrases, pour l'écran et pour le rapport (virgule décimale)."""
+    from ia.explication import en_francais
+    return en_francais(_expliquer(evaluation, nom_equipement))
+
+
+def _expliquer(evaluation, nom_equipement):
     if evaluation.get("seuil") is None:
         return "Aucun seuil critique n'est défini pour cet équipement."
     if evaluation.get("anomalie_constatee") is False:

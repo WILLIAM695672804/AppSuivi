@@ -90,6 +90,27 @@ def test_refus_du_modele_retombe_sur_les_extraits():
     assert reponse["mode"] == "extractif" and reponse["sources"]
 
 
+def test_question_de_la_visite_par_le_nom_de_l_equipement():
+    """« la chaudière », sans code ni équipement choisi : bon et compte rendu
+    doivent sortir (ils ne citaient que Z2-CHE-01 avant le correctif)."""
+    alertes = [{"id": "A-0010", "equipement": "Z2-CHE-01", "etat": "cloturee",
+                "niveau": "urgence", "raison": "Écart de 40 °C.", "justifiee": True,
+                "compte_rendu": "Régulation du brûleur bloquée, thermostat remplacé."}]
+    bons = [{"id": "BI-0004", "statut": "termine", "alerte": "A-0010",
+             "equipement": "Z2-CHE-01", "consigne": "", "travaux": "Thermostat changé",
+             "pieces": ""}]
+    docs = assistant.corpus(SITE, alertes, bons, [], causes.BIBLIOTHEQUE)
+    assert "chaudière" in SITE.nom_equipement("Z2-CHE-01")
+    sources = assistant.rechercher(
+        "Qu'a-t-on fait la dernière fois que la chaudière a chauffé ?", docs)
+    ids = [s["id"] for s in sources[:4]]
+    assert "alerte:A-0010" in ids and "bon:BI-0004" in ids, ids
+
+
+def test_racinisation():
+    assert assistant.normaliser("chauffé")[0] == assistant.normaliser("chauffer")[0]
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     echecs = 0

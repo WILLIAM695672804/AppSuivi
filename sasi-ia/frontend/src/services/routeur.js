@@ -14,8 +14,9 @@ export const ROUTES = {
   interventions: { titre: 'Bons d’intervention', parent: null },
   assistant: { titre: 'Assistant de diagnostic', parent: null },
   permis: { titre: 'Permis de feu', parent: null },
-  rapports: { titre: 'Rapports', parent: null },
-  administration: { titre: 'Administration', parent: null },
+  // « droit » : sans lui, l'écran n'est pas montré, même par son adresse.
+  rapports: { titre: 'Rapports', parent: null, droit: 'rapports' },
+  administration: { titre: 'Administration', parent: null, droit: 'administrer' },
 };
 
 export const ROUTE_PAR_DEFAUT = 'tableau';
@@ -32,6 +33,11 @@ export function lireAdresse(adresse = window.location.hash) {
 /** Transforme { ecran, cible } en « #alerte/A-1033 ». */
 export function ecrireAdresse(ecran, cible = null) {
   return cible ? `#${ecran}/${encodeURIComponent(cible)}` : `#${ecran}`;
+}
+
+/** Droit exigé par un écran, ou null. */
+export function droitDe(ecran) {
+  return ROUTES[ecran]?.droit || null;
 }
 
 /** Entrée de menu à mettre en évidence pour un écran donné. */

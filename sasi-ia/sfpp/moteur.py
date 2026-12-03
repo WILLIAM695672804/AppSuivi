@@ -197,7 +197,14 @@ class ModeleEquipement:
         x = self.normaliseur.transformer(p["variables"])
         a = self.ae.score(x)
         xb = np.column_stack([x, np.log1p(a)])
-        if incertitude:
+        if incertitude == "derniere":
+            # En service, seule la dernière minute est publiée : la dispersion
+            # entre arbres n'est calculée que pour elle, ce qui reste léger.
+            probas, ecart = self._probas_rapides(xb), np.zeros(len(xb))
+            if len(xb):
+                p_der, e_der = self.foret.probabilites(xb[-1:])
+                probas[-1], ecart[-1] = p_der[0], e_der[0]
+        elif incertitude:
             probas, ecart = self.foret.probabilites(xb)
         else:
             probas, ecart = self._probas_rapides(xb), np.zeros(len(xb))

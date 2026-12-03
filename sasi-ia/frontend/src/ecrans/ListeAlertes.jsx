@@ -28,6 +28,24 @@ function exporter(lignes, D) {
   URL.revokeObjectURL(lien.href);
 }
 
+const GRAVITE = { normal: 0, information: 1, surveillance: 2, inspection: 3, urgence: 4 };
+
+/** Tri stable par colonne ; le niveau suit la gravité, à égalité la plus récente d'abord. */
+export function trier(lignes, { key, dir }) {
+  const sens = dir === 'asc' ? 1 : -1;
+  const valeur = (l) => (key === 'niveau' ? GRAVITE[l.niveau] ?? -1 : l[key]);
+  return [...lignes].sort((a, b) => {
+    const va = valeur(a);
+    const vb = valeur(b);
+    if (va !== vb) {
+      if (va === undefined || va === null) return 1;
+      if (vb === undefined || vb === null) return -1;
+      return (va < vb ? -1 : 1) * sens;
+    }
+    return (b.debut || 0) - (a.debut || 0);
+  });
+}
+
 export default function ListeAlertes({ aller }) {
   const D = useDonnees();
   const [niveaux, setNiveaux] = useState([]);
@@ -40,10 +58,13 @@ export default function ListeAlertes({ aller }) {
   const bascule = (valeur, liste, majorer) => majorer(
     liste.includes(valeur) ? liste.filter((v) => v !== valeur) : [...liste, valeur]);
 
-  const lignes = [...D.alertes, ...D.historique].filter((a) => (
+  // Le tableau du système visuel affiche le sens du tri sans trier : c'est ici
+  // qu'on trie, à chaque rendu, pour que l'ordre tienne quand le direct ajoute
+  // ou modifie une alerte.
+  const lignes = trier([...D.alertes, ...D.historique].filter((a) => (
     (niveaux.length === 0 || niveaux.includes(a.niveau))
     && (etats.length === 0 || etats.includes(a.etat))
-    && (!relance || a.relance)));
+    && (!relance || a.relance))), tri);
 
   const colonnes = [
     { key: 'niveau', label: 'Niveau', sortable: true, width: 150,

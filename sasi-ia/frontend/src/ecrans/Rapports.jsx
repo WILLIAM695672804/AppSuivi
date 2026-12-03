@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import JournalSuspensions from '../composants/JournalSuspensions.jsx';
 import Onglets from '../composants/Onglets.jsx';
@@ -118,7 +118,14 @@ export default function Rapports({ id }) {
 
 function BilanSemaine() {
   const D = useDonnees();
-  const r = D.rapport;
+  // Recalculé à chaque ouverture : chargé une seule fois à la connexion, le bilan
+  // ignorait les alertes de la journée.
+  const [r, setR] = useState(D.rapport);
+  useEffect(() => {
+    let vivant = true;
+    D.chargerRapport?.().then((frais) => { if (vivant && frais) setR(frais); }).catch(() => {});
+    return () => { vivant = false; };
+  }, []);
 
   if (!r || !r.alertes) {
     return (
@@ -163,6 +170,7 @@ function BilanSemaine() {
             { minimumFractionDigits: 1 })}
           unit="%" caption="part du temps où les caméras ont mesuré" />
       </div>
+      {r.note && <p className="note">{r.note}</p>}
 
       <div className="deux-colonnes">
         <Panneau titre="Alertes par zone et par niveau" complement={`${r.alertes} alertes`}>

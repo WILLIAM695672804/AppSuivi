@@ -34,13 +34,33 @@ fait faire ete etait sont avez avons dernier derniere fois
 """.split())
 
 
+# Racinisation légère : « chauffé », « chauffe », « chauffer » et « chauffes »
+# deviennent un même mot. Assez pour la recherche, sans dictionnaire.
+SUFFIXES = ("ements", "ement", "ations", "ation", "ees", "ee", "es", "er", "ez", "e", "s")
+
+
+def raciner(mot):
+    for suffixe in SUFFIXES:
+        if mot.endswith(suffixe) and len(mot) - len(suffixe) >= 4:
+            return mot[:-len(suffixe)]
+    return mot
+
+
 def normaliser(texte):
     texte = unicodedata.normalize("NFD", (texte or "").lower())
     texte = "".join(c for c in texte if unicodedata.category(c) != "Mn")
-    return [m for m in re.findall(r"[a-z0-9]+", texte) if m not in MOTS_VIDES and len(m) > 1]
+    return [raciner(m) for m in re.findall(r"[a-z0-9]+", texte)
+            if m not in MOTS_VIDES and len(m) > 1]
 
 
 # ---------------------------------------------------------------- corpus
+def _nom(site, equipement):
+    try:
+        return site.nom_equipement(equipement)
+    except (KeyError, AttributeError):
+        return equipement
+
+
 def corpus(site, alertes=(), interventions=(), retours=(), bibliotheque=None):
     """Documents du site : [{id, titre, equipement, texte}]. Aucun nom de personne."""
     documents = []
@@ -55,11 +75,17 @@ def corpus(site, alertes=(), interventions=(), retours=(), bibliotheque=None):
             if fiche.get(champ):
                 morceaux.append(f"{champ.capitalize()} : {fiche[champ]}.")
         documents.append({"id": f"fiche:{identifiant}", "titre": f"Fiche {identifiant}",
-                          "equipement": identifiant, "texte": " ".join(morceaux)})
+                          "equipement": identifiant, "texte": " ".join(morceaux),
+                          # nom principal seulement (« chaudier », « resistanc ») : les
+                          # compléments comme « de chauffe » se confondent avec les verbes
+                          "mots_nom": normaliser(fiche["nom"])[:1]})
     for a in alertes:
         if a.get("etat") != "cloturee":
             continue
-        texte = (f"Alerte {a['id']} sur {a['equipement']}, niveau {a.get('niveau')}. "
+        # le nom de l'équipement, et pas seulement son code : on demande « la
+        # chaudière », jamais « Z2-CHE-01 »
+        texte = (f"Alerte {a['id']} sur {_nom(site, a['equipement'])} ({a['equipement']}), "
+                 f"niveau {a.get('niveau')}. "
                  f"Raison : {a.get('raison') or '—'}. Cause probable proposée : "
                  f"{a.get('cause') or '—'}. Alerte justifiée : "
                  f"{'oui' if a.get('justifiee') else 'non'}. Cause constatée : "
@@ -69,14 +95,15 @@ def corpus(site, alertes=(), interventions=(), retours=(), bibliotheque=None):
                           "equipement": a["equipement"], "texte": texte})
     for b in interventions:
         texte = (f"Bon {b['id']} ({b['statut']}) pour l'alerte {b.get('alerte')} sur "
-                 f"{b['equipement']}. Consigne : {b.get('consigne') or '—'}. Travaux : "
+                 f"{_nom(site, b['equipement'])} ({b['equipement']}). Consigne : {b.get('consigne') or '—'}. Travaux : "
                  f"{b.get('travaux') or '—'}. Pièces : {b.get('pieces') or '—'}.")
         documents.append({"id": f"bon:{b['id']}", "titre": f"Bon {b['id']}",
                           "equipement": b["equipement"], "texte": texte})
     for r in retours:
         documents.append({"id": f"retour:{r['id']}", "titre": f"Retour {r['id']}",
                           "equipement": r["equipement"],
-                          "texte": f"Retour du terrain ({r['genre']}) sur {r['equipement']} : "
+                          "texte": f"Retour du terrain ({r['genre']}) sur "
+                                   f"{_nom(site, r['equipement'])} ({r['equipement']}) : "
                                    f"{r.get('motif') or '—'}."})
     for type_panne, entree in (bibliotheque or {}).items():
         documents.append({"id": f"signature:{type_panne}", "titre": entree["libelle"].split(" :")[0],
@@ -91,6 +118,11 @@ def rechercher(question, documents, equipement=None, nombre=NOMBRE_SOURCES, k1=1
     termes = normaliser(question)
     if not termes or not documents:
         return []
+    # Équipement nommé dans la question (« la chaudière ») : ses documents passent
+    # devant, comme s'il avait été choisi dans la liste.
+    cites = {equipement} if equipement else {
+        d["equipement"] for d in documents
+        if d.get("mots_nom") and set(d["mots_nom"]) & set(termes)}
     jetons = [normaliser(d["texte"] + " " + d["titre"]) for d in documents]
     longueur_moyenne = sum(len(j) for j in jetons) / len(jetons)
     frequences = Counter(t for j in jetons for t in set(j))
@@ -105,7 +137,7 @@ def rechercher(question, documents, equipement=None, nombre=NOMBRE_SOURCES, k1=1
                            / (frequences[terme] + 0.5))
             tf = comptes[terme]
             score += idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * len(mots) / longueur_moyenne))
-        if equipement and document.get("equipement") == equipement:
+        if document.get("equipement") in cites:
             score = score * 1.5 + 1.0
         if score > 0:
             resultats.append((score, document))

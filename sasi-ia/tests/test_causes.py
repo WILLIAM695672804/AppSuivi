@@ -58,7 +58,7 @@ def test_contrat_avec_les_formes_du_simulateur():
 
 def test_classement_coherent_sur_tirages_independants():
     alea = random.Random(20261123)
-    justes = total = indeterminees = 0
+    justes = total = indeterminees = ambigues = ambigues_justes = 0
     for famille in ("MOT", "CHD", "POM"):
         for type_panne in causes.PAR_FAMILLE[famille]:
             for _ in range(6):
@@ -66,12 +66,18 @@ def test_classement_coherent_sur_tirages_independants():
                 instants, ecarts = courbe(type_panne, fiche(famille), 30, alea, detection)
                 resultat = causes.classer(instants, ecarts, fiche(famille), 30)
                 total += 1
-                if resultat["type"] == "indeterminee":
+                if resultat["type"] == "ambigue":
+                    indeterminees += 1
+                    ambigues += 1
+                    ambigues_justes += type_panne in resultat["candidats"]
+                elif resultat["type"] == "indeterminee":
                     indeterminees += 1
                 elif resultat["type"] == type_panne:
                     justes += 1
     determinees = total - indeterminees
     assert determinees and justes / determinees >= 0.7, (justes, determinees, total)
+    # une ambiguïté déclarée doit contenir la vraie panne
+    assert not ambigues or ambigues_justes / ambigues >= 0.8, (ambigues_justes, ambigues)
 
 
 def test_famille_a_une_seule_signature():
@@ -96,6 +102,26 @@ def test_indeterminee_sous_40_pour_cent():
 
 def test_trop_peu_de_points():
     assert causes.classer([0, 60], [0.1, 0.2], fiche("MOT")) is None
+
+
+def test_bruleur_et_calorifuge_indiscernables_sous_l_inertie():
+    """Chaudière, 50 min de mise en température : 12 min après le début, une
+    surchauffe de brûleur et une rupture de calorifuge ont la même forme."""
+    import math
+    fiche_chd = {"famille": "CHD", "plage_basse": 150, "plage_haute": 250}
+    tau, courant, instants, ecarts = 50 * 60 / 3, 0.0, [], []
+    alea = random.Random(7)
+    for k in range(-720, 72):
+        t = k * 10
+        cible = 0.0 if t < 0 else 60 * min(t / 60 / 20, 1)
+        courant += (cible - courant) * (1 - math.exp(-10 / tau))
+        if k % 6 == 0:
+            instants.append(t)
+            ecarts.append(courant + alea.gauss(0, 1))
+    resultat = causes.classer(instants, ecarts, fiche_chd, 50)
+    assert resultat["type"] == "ambigue", resultat["type"]
+    assert {"surchauffe_bruleur", "rupture_calorifuge"} <= set(resultat["candidats"])
+    assert " ou " in causes.phrase(resultat)
 
 
 if __name__ == "__main__":

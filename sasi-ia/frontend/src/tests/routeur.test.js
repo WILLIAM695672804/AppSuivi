@@ -33,3 +33,12 @@ describe('routeur', () => {
     expect(titrePage('alerte', 'A-1033')).toBe('Fiche d’alerte · A-1033 — SASI');
   });
 });
+
+describe('écrans réservés', () => {
+  it('déclarent le droit qu’ils exigent', async () => {
+    const { droitDe } = await import('../services/routeur.js');
+    expect(droitDe('administration')).toBe('administrer');
+    expect(droitDe('rapports')).toBe('rapports');
+    expect(droitDe('tableau')).toBe(null);
+  });
+});

@@ -293,11 +293,13 @@ class DetecteurEquipement:
             evaluation["pourcentage"] = 0
         self.risque = evaluation
         vise_risque = self._niveau_risque(secondes, evaluation["probabilite"])
+        # Ce qui fixe le niveau, pour que l'explication dise la vraie raison.
+        source = "score" if vise != "normal" else None
         if NIVEAUX.index(vise_risque) > NIVEAUX.index(vise):
-            vise = vise_risque
+            vise, source = vise_risque, "risque"
 
         if NIVEAUX.index(niveau_neta) > NIVEAUX.index(vise):
-            vise = niveau_neta
+            vise, source = niveau_neta, "neta"
 
         # Surface trop réfléchissante : la mesure ne permet pas d'aller au-delà
         # de la surveillance. Le seuil fixe, plus bas, reste seul juge de l'urgence.
@@ -310,7 +312,7 @@ class DetecteurEquipement:
         if not mesure_fiable and fixe == "inspection":
             fixe = "surveillance"
         if NIVEAUX.index(fixe) > NIVEAUX.index(vise):
-            vise = fixe
+            vise, source = fixe, "seuil_fixe"
 
         ancien = self.niveau
         if NIVEAUX.index(vise) > NIVEAUX.index(self.niveau):
@@ -355,6 +357,11 @@ class DetecteurEquipement:
             "s1_ecart_normalise": s1,
             "s2_pente": pente,
             "s3_ecart_jumeau": ecart_jumeau,
+            # les signaux tels qu'ils entrent dans le score : après la règle « pas
+            # de pente sans écart » et la neutralisation de S3 par NETA
+            "s2_signal": s2,
+            "s3_signal": s3,
+            "source_niveau": source,
             "score": score,
             "risque": evaluation["probabilite"],
             "risque_pourcentage": evaluation["pourcentage"],
