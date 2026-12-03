@@ -155,6 +155,8 @@ export const SourceExemple = {
   async rapport() { return D_EXEMPLE.rapport; },
   async cameras() { return D_EXEMPLE.cameras; },
   async contours() { return { contours: [] }; },
+  async boiteNoire() { return []; },
+  async trace() { throw new Error(SERVEUR_NECESSAIRE); },
   async enregistrerContours() { throw new Error(SERVEUR_NECESSAIRE); },
   async serie(equipement, options) { return D_EXEMPLE.serie(equipement, options); },
   async action() { return { simule: true }; },
@@ -324,6 +326,13 @@ export function SourceServeur(base = '') {
 
     async rapport() { return lire('/api/rapports/hebdomadaire'); },
     async cameras() { return lire('/api/cameras'); },
+    async boiteNoire({ equipement = '', nombre = 100, heures = 0 } = {}) {
+      return lire(`/api/boite-noire?nombre=${nombre}&heures=${heures}`
+        + (equipement ? `&equipement=${encodeURIComponent(equipement)}` : ''));
+    },
+    async trace(identifiant) {
+      return lire(`/api/boite-noire/${encodeURIComponent(identifiant)}`);
+    },
     async contours(camera) {
       return lire(`/api/cameras/${encodeURIComponent(camera)}/contours`);
     },
@@ -509,6 +518,8 @@ export async function chargerTout(source) {
     entrainer: (par) => source.entrainer(par),
     mettreEnService: (version, par) => source.mettreEnService(version, par),
     chargerRapport: () => source.rapport(),
+    boiteNoire: (filtres) => source.boiteNoire(filtres),
+    trace: (identifiant) => source.trace(identifiant),
     contours: (camera) => source.contours(camera),
     enregistrerContours: (camera, contours) => source.enregistrerContours(camera, contours),
     utilisateurs: () => source.utilisateurs(),

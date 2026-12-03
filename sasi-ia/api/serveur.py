@@ -53,6 +53,7 @@ SUJET_NIVEAUX = f"sasi/{SITE.identifiant}/niveaux"
 SUJET_COMMANDES = f"sasi/{SITE.identifiant}/commandes"
 SUJET_TECHNIQUE = f"sasi/{SITE.identifiant}/interne/alertes_techniques"
 SUJET_JUGEMENTS = f"sasi/{SITE.identifiant}/interne/jugements"
+SUJET_TRACES = f"sasi/{SITE.identifiant}/interne/traces"
 
 
 REGISTRE = Registre(SITE)
@@ -283,9 +284,28 @@ def _diffuser_depuis_mqtt(message):
 
 def sur_message_mqtt(client, donnees, message):
     """Reçoit les niveaux, les alertes et les alertes techniques."""
+    if message.topic == SUJET_TRACES:
+        sceller_trace(message.payload)
+        return
     sortie = REGISTRE.appliquer(message.topic, message.payload)
     if sortie:
         _diffuser_depuis_mqtt(sortie)
+
+
+def sceller_trace(charge):
+    """Boîte noire : l'empreinte de chaque décision entre au journal d'audit chaîné.
+
+    Une trace modifiée après coup ne correspond plus à son scellé : la preuve tient
+    même si le fichier des traces est touché.
+    """
+    try:
+        fiche = json.loads(charge)
+        AUDIT.ajouter("trace_decision", utilisateur="ia", cible=fiche["id"],
+                      details={"empreinte": fiche["empreinte"], "moteur": fiche.get("moteur"),
+                               "equipement": fiche.get("equipement"),
+                               "niveau": f"{fiche.get('niveau_precedent')} → {fiche.get('niveau')}"})
+    except (ValueError, KeyError, TypeError) as souci:
+        print(f"Trace non scellée : {souci}", flush=True)
 
 
 def publier_commande(action, equipement, **details):
@@ -327,6 +347,7 @@ async def cycle_de_vie(app):
             CLIENT_MQTT.on_message = sur_message_mqtt
             messagerie.connecter(CLIENT_MQTT)
             for sujet in (SUJET_NIVEAUX, SUJET_ALERTES, SUJET_TECHNIQUE, SUJET_JUGEMENTS,
+                          SUJET_TRACES,
                           f"sasi/{SITE.identifiant}/suspensions", SUJET_IMAGES,
                           f"sasi/{SITE.identifiant}/+/risque"):
                 CLIENT_MQTT.subscribe(sujet, qos=1)
@@ -730,6 +751,34 @@ def exporter_audit():
     return Response(contenu, media_type="application/x-ndjson", headers={
         "Content-Disposition": f'attachment; filename="{nom}"',
         "X-Sasi-Sceau": json.dumps(sceau, ensure_ascii=True)})
+
+
+# ---------------------------------------------------------------- boîte noire
+def _archive_traces():
+    from ia.boite_noire import Archive
+    return Archive(SITE)
+
+
+@app.get("/api/boite-noire")
+def lire_boite_noire(equipement: str | None = None, nombre: int = 100, heures: int = 0):
+    """Les dernières décisions de l'IA, la plus récente d'abord."""
+    depuis = time.time() - heures * 3600 if heures > 0 else None
+    return _archive_traces().liste(min(max(nombre, 1), 500), equipement, depuis)
+
+
+@app.get("/api/boite-noire/{identifiant}")
+def lire_trace(identifiant: str):
+    """Une décision complète : récit, calcul, mesures d'avant, empreinte et scellé."""
+    trace = _archive_traces().lire(identifiant)
+    if trace is None:
+        raise HTTPException(404, "Décision introuvable dans la boîte noire.")
+    # tout le journal : une décision ancienne doit retrouver son scellé
+    scelles = [e for e in AUDIT.lire(10 ** 9, action="trace_decision")
+               if e.get("cible") == identifiant]
+    trace["scelle"] = ({"n": scelles[0]["n"], "horodatage": scelles[0]["horodatage"],
+                        "conforme": (scelles[0].get("details") or {}).get("empreinte")
+                        == trace.get("empreinte")} if scelles else None)
+    return trace
 
 
 # ---------------------------------------------------------------- console système

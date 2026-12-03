@@ -11,6 +11,7 @@ const ENTREES = [
   ['interventions', 'Interventions', null],
   ['assistant', 'Assistant', null],
   ['permis', 'Permis de feu', null],
+  ['decisions', 'Boîte noire', 'boite_noire'],
   ['rapports', 'Rapports', 'rapports'],
   ['administration', 'Administration', 'administrer'],
 ];

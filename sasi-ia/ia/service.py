@@ -15,7 +15,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ia import causes, emissivite, explication
+from ia import boite_noire, causes, emissivite, explication
 from ia import risque as module_risque
 from ia import seuils as module_seuils
 from ia.derive import SuiviDerive
@@ -47,7 +47,8 @@ class ServiceIA:
     """Tient l'état de chaque équipement et juge chaque mesure à son arrivée."""
 
     def __init__(self, site, modeles=None, calibrages=None, publier=None, depot=None,
-                 seuils=None, registre_retours=None, registre_questions=None):
+                 seuils=None, registre_retours=None, registre_questions=None,
+                 archiver=False):
         self.site = site
         self.modeles = modeles or {}
         self.calibrages = calibrages or {}
@@ -68,6 +69,9 @@ class ServiceIA:
         self.historique_charge = defaultdict(deque)
         self.ambiance = {}                     # zone -> température
         self.dernieres_mesures = {}            # equipement -> (secondes, t_max)
+        # boîte noire : les dernières mesures jugées, et l'archive des décisions
+        self.memoire = boite_noire.Memoire()
+        self.archive = boite_noire.Archive(site) if archiver else None
 
     def recharger_modeles(self):
         """Reprend les modèles sur le disque, sans perdre l'état des détecteurs.
@@ -221,6 +225,7 @@ class ServiceIA:
         self._suivre_derive(equipement, secondes, t_mesuree - t_attendue, etat)
         self._retenir_ecart(equipement, secondes, t_mesuree - t_attendue - detecteur.biais)
         self._questionner(equipement, etat, detecteur)
+        self.memoire.noter(equipement, etat)
 
         if self.depot:
             try:
@@ -268,7 +273,32 @@ class ServiceIA:
                 message.update(self._cause_probable(equipement))
             self.publier(SUJET_NIVEAUX.format(site=self.site.identifiant),
                          json.dumps(message))
+            self._tracer(equipement, etat, entrees, modele, contributions, detecteur, qualite,
+                         message)
         return etat
+
+    def _tracer(self, equipement, etat, entrees, modele, contributions, detecteur, qualite,
+                message):
+        """Boîte noire : la décision telle qu'elle vient d'être prise, avec son calcul.
+
+        Jamais bloquant : une trace manquée ne doit pas empêcher d'alerter.
+        """
+        if self.archive is None:
+            return None
+        try:
+            trace = boite_noire.trace_temperature(
+                self.site, equipement, etat, entrees, getattr(modele, "entrees", None),
+                contributions, detecteur, self._regime(entrees), qualite, message,
+                self.memoire.liste(equipement))
+            trace = self.archive.ajouter(trace)
+            self.publier(boite_noire.SUJET_TRACES.format(site=self.site.identifiant),
+                         json.dumps({c: trace[c] for c in (
+                             "id", "moteur", "equipement", "secondes", "niveau",
+                             "niveau_precedent", "empreinte")}))
+            return trace
+        except Exception as souci:
+            print(f"Boîte noire : {souci}", flush=True)
+            return None
 
     def _questionner(self, equipement, etat, detecteur):
         """Chauffe retombée sans alerte : peut-être une question pour l'équipe (I-05)."""
@@ -380,7 +410,7 @@ def principal():
     from ia.questions import RegistreQuestions
     service = ServiceIA(site, modeles, calibrages, depot=depot, seuils=seuils,
                         registre_retours=retours.Registre(site),
-                        registre_questions=RegistreQuestions(site),
+                        registre_questions=RegistreQuestions(site), archiver=True,
                         publier=lambda sujet, message: client.publish(sujet, message, qos=1))
 
     def a_la_connexion(client, donnees, drapeaux, code, proprietes=None):

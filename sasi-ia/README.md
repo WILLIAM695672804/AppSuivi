@@ -121,6 +121,15 @@ Le détail, les référentiels et les critères d'acceptation sont dans le
 python -m boitier.service
 ```
 
+La **boîte noire** (menu « Boîte noire ») enregistre chaque changement de niveau,
+de l'IA de température comme du moteur de risque, au moment où il est décidé :
+récit en français, calcul complet (entrées, influence de chacune, signaux, seuils,
+prévision, causes comparées, fusion SFPP terme à terme), six minutes de mesures
+d'avant. Chaque trace porte une empreinte SHA-256 recopiée dans le journal
+d'audit ; une trace modifiée après coup est signalée. Fichier :
+`preuves/traces/<site>.jsonl` (`ia/boite_noire.py`). Depuis une fiche d'alerte :
+« Pourquoi cette alerte ? ».
+
 Le super-administrateur a sa propre console (vue de sécurité, comptes et rôles,
 sessions, journal d'audit, journaux des services, réglages, accès d'urgence,
 santé) et ne voit pas l'exploitation : pour traiter les alertes, il garde un

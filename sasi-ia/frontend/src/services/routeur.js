@@ -14,6 +14,7 @@ export const ROUTES = {
   interventions: { titre: 'Bons d’intervention', parent: null },
   assistant: { titre: 'Assistant de diagnostic', parent: null },
   permis: { titre: 'Permis de feu', parent: null },
+  decisions: { titre: 'Boîte noire', parent: null, droit: 'boite_noire' },
   // « droit » : sans lui, l'écran n'est pas montré, même par son adresse.
   rapports: { titre: 'Rapports', parent: null, droit: 'rapports' },
   administration: { titre: 'Administration', parent: null, droit: 'administrer' },

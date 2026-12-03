@@ -192,6 +192,12 @@ export default function FicheAlerte({ id, aller }) {
               {alerte.etat !== 'cloturee' && peut(D.session, 'cloturer') && (
                 <Button variant="secondary" onClick={() => setDialogue(true)}>Clôturer</Button>
               )}
+              {peut(D.session, 'boite_noire') && D.mode === 'serveur' && (
+                <Button variant="quiet"
+                  onClick={() => aller('decisions', `eq:${alerte.equipement}@${alerte.debut}`)}>
+                  Pourquoi cette alerte ? (boîte noire)
+                </Button>
+              )}
               {alerte.etat === 'cloturee' && (
                 <p className="note">Alerte clôturée : plus aucune action n’est possible.</p>
               )}

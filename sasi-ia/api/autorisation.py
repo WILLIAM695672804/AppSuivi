@@ -71,6 +71,10 @@ REGLES = [
     ("GET", r"/api/audit/export", "audit", "exporter_audit"),
     ("GET", r"/api/audit(/.*)?", "audit", None),
 
+    # boîte noire : la décision de l'IA et son calcul ; lire une trace est journalisé
+    ("GET", r"/api/boite-noire", "boite_noire", None),
+    ("GET", r"/api/boite-noire/[^/]+", "boite_noire", "consulter_boite_noire"),
+
     # console du super-administrateur
     ("GET", r"/api/systeme/securite", "systeme", None),
     ("GET", r"/api/systeme/sante", "systeme", None),

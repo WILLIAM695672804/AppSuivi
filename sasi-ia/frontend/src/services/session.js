@@ -12,13 +12,13 @@ export const ROLES = {
   technicien: {
     libelle: 'Technicien',
     droits: ['voir', 'prendre_en_charge', 'cloturer', 'signaler', 'intervenir',
-      'repondre_questions'],
+      'repondre_questions', 'boite_noire'],
   },
   securite: {
     libelle: 'Responsable sécurité',
     droits: ['voir', 'prendre_en_charge', 'cloturer', 'assigner', 'rapports',
       'maintenance', 'abonnements', 'sommeil', 'permis_feu', 'signaler', 'intervenir',
-      'repondre_questions'],
+      'repondre_questions', 'boite_noire'],
   },
   direction: {
     libelle: 'Direction',
@@ -27,7 +27,7 @@ export const ROLES = {
   administrateur: {
     libelle: 'Administrateur',
     droits: ['voir', 'administrer', 'abonnements', 'maintenance', 'rapports', 'comptes',
-      'audit'],
+      'audit', 'boite_noire'],
   },
   // Maître du système : il administre, il n'exploite pas (aucun droit « voir »).
   superadmin: {

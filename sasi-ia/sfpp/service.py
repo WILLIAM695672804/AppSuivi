@@ -64,7 +64,8 @@ def niveau_de(prediction, seuils):
 def _pourcent(p):
     """« 0,4 % » plutôt que « 0 % » : les seuils de ce moteur sont souvent sous 1 %."""
     valeur = 100 * float(p)
-    texte = f"{valeur:.1f}" if valeur < 10 else f"{valeur:.0f}"
+    texte = (f"{valeur:.2f}" if valeur < 0.1 else f"{valeur:.1f}" if valeur < 10
+             else f"{valeur:.0f}")
     return texte.replace(".", ",") + " %"
 
 
@@ -87,8 +88,10 @@ def _motif_du_niveau(niveau, prediction, seuils):
 
 
 class ServiceSFPP:
-    def __init__(self, site, moteur, publier=None, depot=None, journal=print):
+    def __init__(self, site, moteur, publier=None, depot=None, journal=print, archiver=False):
         self.site = site
+        from ia import boite_noire
+        self.archive = boite_noire.Archive(site) if archiver else None
         self.moteur = moteur
         self.publier = publier or (lambda sujet, message: None)
         self.depot = depot
@@ -213,10 +216,12 @@ class ServiceSFPP:
                 voulu = actuel                   # hystérésis : pas de va-et-vient
         if voulu != actuel:
             self.niveaux[equipement] = voulu
-            self._transmettre_niveau(equipement, voulu, prediction, modele, tableau)
+            self._transmettre_niveau(equipement, voulu, prediction, modele, tableau,
+                                     precedent=actuel)
         return self.niveaux[equipement]
 
-    def _transmettre_niveau(self, equipement, niveau, prediction, modele, tableau):
+    def _transmettre_niveau(self, equipement, niveau, prediction, modele, tableau,
+                            precedent="normal"):
         nom = self.site.nom_equipement(equipement)
         scenario = prediction["scenario_libelle"]
         raison = (f"{nom} : probabilité de départ de feu {_pourcent(prediction['p30'])} "
@@ -240,6 +245,45 @@ class ServiceSFPP:
                    "action_cause": ACTIONS.get(prediction["scenario"])}
         self.publier(SUJET_NIVEAUX.format(site=self.site.identifiant), json.dumps(message))
         self.journal(f"{equipement} : niveau {niveau} ({raison})")
+        self._tracer(equipement, niveau, precedent, prediction, modele, tableau, message["raison"],
+                     [(f["variable"], f["part"]) for f in facteurs])
+
+    def _tracer(self, equipement, niveau, precedent, prediction, modele, tableau, raison,
+                facteurs):
+        """Boîte noire : modules, fusion terme à terme et seuils, au moment de la décision."""
+        if self.archive is None:
+            return None
+        from ia import boite_noire
+        from ia.explication import en_francais
+        try:
+            lignes = None
+            try:
+                variables, valides = modele.variables(tableau)
+                m = modele._modules({"variables": variables, "valides": valides}, "derniere")
+                x = modele.fusion.entrees(m["A"], m["C"], m["T"], m["contexte"])[-1]
+                lignes = []
+                for horizon, tete in sorted(modele.fusion.tetes.items()):
+                    z = (x - tete.centre) / tete.echelle
+                    termes = z * tete.coef
+                    score = float(termes.sum() + tete.ordonnee)
+                    lignes.append([f"Horizon {horizon} min", en_francais(
+                        f"A {termes[0]:+.3f} · C {termes[1]:+.3f} · T {termes[2]:+.3f}"
+                        f" · contexte {termes[3:].sum():+.3f} · constante "
+                        f"{tete.ordonnee:+.3f} → score {score:+.3f}"),
+                        en_francais(f"P = {prediction[f'p{horizon}']:.4f}")])
+            except Exception:                       # détail facultatif
+                lignes = None
+            trace = boite_noire.trace_risque(self.site, equipement, niveau, precedent, prediction,
+                                             modele, tableau, raison, lignes, facteurs)
+            trace = self.archive.ajouter(trace)
+            self.publier(boite_noire.SUJET_TRACES.format(site=self.site.identifiant),
+                         json.dumps({c: trace[c] for c in (
+                             "id", "moteur", "equipement", "secondes", "niveau",
+                             "niveau_precedent", "empreinte")}))
+            return trace
+        except Exception as souci:
+            self.journal(f"Boîte noire : {souci}")
+            return None
 
     def _signaler_derive(self, equipement, instant):
         self.publier(SUJET_TECHNIQUE.format(site=self.site.identifiant), json.dumps({
@@ -266,7 +310,7 @@ def principal():
         from sfpp.depot import DepotSFPP
         depot = DepotSFPP(os.environ["SASI_BASE"])
     client = messagerie.client("sasi-sfpp")
-    service = ServiceSFPP(site, moteur, depot=depot,
+    service = ServiceSFPP(site, moteur, depot=depot, archiver=True,
                           publier=lambda sujet, message: client.publish(sujet, message, qos=1))
 
     def a_la_connexion(client, donnees, drapeaux, code, proprietes=None):

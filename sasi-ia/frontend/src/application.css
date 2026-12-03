@@ -489,3 +489,16 @@ main { padding: var(--space-4) var(--space-6) var(--space-8) 0; }
   .console-systeme .menu { position: static; height: auto; }
   .point-securite { flex-direction: column; }
 }
+
+/* ---------------------------------------------------------------- boîte noire */
+.deux-colonnes-boite { grid-template-columns: minmax(320px, 0.8fr) minmax(0, 1.6fr); }
+/* minmax(0, …) et min-width : 0 empêchent la colonne de grandir avec le graphique,
+   qui grandit avec la colonne — une boucle de mise en page sans fin. */
+.deux-colonnes-boite > * { min-width: 0; }
+.recit { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column;
+  gap: var(--space-3); font-size: 15px; line-height: 23px; }
+.recit li::marker { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.section-calcul + .section-calcul { margin-top: var(--space-4); }
+.section-calcul h3 { margin: 0 0 var(--space-2); font: 600 15px/22px var(--font-sans); }
+.proprietes-calcul dd { font-size: 13px; }
+@media (max-width: 1100px) { .deux-colonnes-boite { grid-template-columns: 1fr; } }

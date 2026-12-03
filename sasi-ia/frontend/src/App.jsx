@@ -12,6 +12,7 @@ import Administration from './ecrans/administration/index.jsx';
 import Connexion from './ecrans/Connexion.jsx';
 import FicheAlerte from './ecrans/FicheAlerte.jsx';
 import Assistant from './ecrans/Assistant.jsx';
+import BoiteNoire from './ecrans/BoiteNoire.jsx';
 import FicheEquipement from './ecrans/FicheEquipement.jsx';
 import Interventions from './ecrans/Interventions.jsx';
 import ListeAlertes from './ecrans/ListeAlertes.jsx';
@@ -59,6 +60,7 @@ const ECRANS = {
   interventions: Interventions,
   assistant: Assistant,
   permis: PermisFeu,
+  decisions: BoiteNoire,
   rapports: Rapports,
   administration: Administration,
   introuvable: NonTrouve,
