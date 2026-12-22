@@ -1,40 +1,54 @@
 import React, { useState } from 'react';
 
-import Onglets from '../../composants/Onglets.jsx';
 import AlertesTechniques from './AlertesTechniques.jsx';
 import Audit from './Audit.jsx';
+import BancEssai from './BancEssai.jsx';
 import Cameras from './Cameras.jsx';
 import Equipements from './Equipements.jsx';
-import BancEssai from './BancEssai.jsx';
 import Modele from './Modele.jsx';
 import MoteurSFPP from './MoteurSFPP.jsx';
+import QuestionsIA from './QuestionsIA.jsx';
 import Raisonnement from './Raisonnement.jsx';
 import Signatures from './Signatures.jsx';
 import Utilisateurs from './Utilisateurs.jsx';
 
-const ONGLETS = [
-  { clef: 'cameras', libelle: 'Caméras et zones', composant: Cameras },
-  { clef: 'equipements', libelle: 'Équipements', composant: Equipements },
-  { clef: 'utilisateurs', libelle: 'Utilisateurs', composant: Utilisateurs },
-  { clef: 'modele', libelle: 'Modèle', composant: Modele },
-  { clef: 'sfpp', libelle: 'Moteur SFPP', composant: MoteurSFPP },
-  { clef: 'raisonnement', libelle: 'Raisonnement', composant: Raisonnement },
-  { clef: 'signatures', libelle: 'Signatures de défaillance', composant: Signatures },
-  { clef: 'techniques', libelle: 'Alertes techniques', composant: AlertesTechniques },
-  { clef: 'essai', libelle: 'Banc d’essai', composant: BancEssai },
-  { clef: 'audit', libelle: 'Journal d’audit', composant: Audit },
+// Navigation secondaire groupée (nouveau design) : plus de rangée de dix onglets.
+export const GROUPES = [
+  ['Site', [['cameras', 'Caméras et zones', Cameras], ['equipements', 'Équipements', Equipements]]],
+  ['Personnes', [['utilisateurs', 'Utilisateurs et astreintes', Utilisateurs]]],
+  ['Intelligence', [['modele', 'Modèle', Modele], ['sfpp', 'Moteur prédictif', MoteurSFPP],
+    ['raisonnement', 'Raisonnement', Raisonnement],
+    ['signatures', 'Signatures de défaillance', Signatures],
+    ['questions', 'Questions de l’IA', QuestionsIA], ['essai', 'Banc d’essai', BancEssai]]],
+  ['Contrôle', [['techniques', 'Alertes techniques', AlertesTechniques],
+    ['audit', 'Journal d’audit', Audit]]],
 ];
+const TOUS = GROUPES.flatMap(([, liens]) => liens);
 
 export default function Administration({ id }) {
-  const depart = ONGLETS.some((o) => o.clef === id) ? id : 'cameras';
-  const [onglet, setOnglet] = useState(depart);
-  const Contenu = (ONGLETS.find((o) => o.clef === onglet) || ONGLETS[0]).composant;
+  const [onglet, setOnglet] = useState(TOUS.some(([clef]) => clef === id) ? id : 'cameras');
+  const [, libelle, Contenu] = TOUS.find(([clef]) => clef === onglet) || TOUS[0];
 
   return (
     <div className="ecran">
-      <h1>Administration</h1>
-      <Onglets onglets={ONGLETS} actif={onglet} surChangement={setOnglet} />
-      <Contenu />
+      <div className="titre"><h1>Administration</h1><span className="sous">{libelle}</span></div>
+      <div className="adm">
+        <nav aria-label="Administration" className="panneau adm-nav">
+          {GROUPES.map(([nom, liens]) => (
+            <div key={nom} className="adm-groupe">
+              <div className="adm-titre">{nom}</div>
+              {liens.map(([clef, texte]) => (
+                <button key={clef} type="button" className="lien-adm"
+                  aria-current={onglet === clef ? 'page' : undefined}
+                  onClick={() => { setOnglet(clef); window.location.hash = `#administration/${clef}`; }}>
+                  {texte}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="adm-contenu"><Contenu /></div>
+      </div>
     </div>
   );
 }

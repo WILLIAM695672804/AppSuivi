@@ -7,6 +7,19 @@ import { ACTIONS_SENSIBLES, LIBELLES_AUDIT, libelleAction } from '../../services
 import { Button, DataTable, Field, Select, StatusBanner } from '../../systeme.js';
 import { quand, useChargement } from './commun.js';
 
+function Sceau({ sceau }) {
+  const texte = `n=${sceau.entrees} · empreinte=${sceau.derniere_empreinte} · clé=${
+    sceau.cle ? 'oui' : 'non'} · le=${sceau.le}`;
+  return (
+    <div className="sceau-copie">
+      <input className="sasi-input" readOnly value={texte} aria-label="Sceau à recopier"
+        onFocus={(e) => e.target.select()} />
+      <Button variant="secondary" size="sm"
+        onClick={() => navigator.clipboard?.writeText(texte)}>Copier</Button>
+    </div>
+  );
+}
+
 /**
  * Journal d'audit, en lecture seule : personne, pas même le super-administrateur,
  * ne peut y écrire ni l'effacer depuis l'application (NIST 800-53 AU-9).
@@ -50,7 +63,7 @@ export default function JournalAudit() {
           </StatusBanner>
         ))}
         {(sceau || bilan?.sceau) && (
-          <pre className="sceau">{JSON.stringify(sceau || bilan.sceau, null, 2)}</pre>
+          <Sceau sceau={sceau || bilan.sceau} />
         )}
       </Panneau>
 

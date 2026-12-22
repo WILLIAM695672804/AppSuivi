@@ -121,6 +121,24 @@ Le détail, les référentiels et les critères d'acceptation sont dans le
 python -m boitier.service
 ```
 
+L'**IA du site** (menu « Discussion avec l'IA ») est un LLM local, Qwen3.5-4B
+(licence Apache 2.0, 2,74 Go), qui tourne sur un poste du site avec llama.cpp et
+répond au serveur par un relais sortant : aucun port à ouvrir sur le poste, aucune
+donnée envoyée hors du site. Elle lit les données par des outils en lecture seule
+(`api/outils_ia.py`), cite ses sources, ne commande rien ; le relais vérifie que
+chaque nombre de la réponse figure dans les données consultées et retire les
+renvois sans source.
+
+```bash
+./llm/lancer_llm.bash             # LLM + relais (réglages : llm/relais.env, jeton = SASI_RELAIS_JETON du serveur)
+./llm/lancer_llm.bash etat        # état et derniers journaux
+./llm/lancer_llm.bash arreter
+```
+
+Modèle et moteur (llama.cpp b12971) se trouvent dans `llm/modeles/` et
+`llm/moteur/`, hors de Git. Poste éteint : l'écran se replie sur la recherche
+documentaire.
+
 La **boîte noire** (menu « Boîte noire ») enregistre chaque changement de niveau,
 de l'IA de température comme du moteur de risque, au moment où il est décidé :
 récit en français, calcul complet (entrées, influence de chacune, signaux, seuils,

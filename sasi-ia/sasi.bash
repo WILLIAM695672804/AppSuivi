@@ -190,6 +190,12 @@ PY
   # la connexion échouerait. En production, le frontal HTTPS le rétablit.
   export SASI_COOKIE_SECURE=0
   export PYTHONUNBUFFERED=1
+  # IA du site : le jeton du relais est repris de llm/relais.env, s'il existe,
+  # pour que le LLM de ce poste puisse répondre au serveur local.
+  if [[ -z "${SASI_RELAIS_JETON:-}" && -f "$RACINE/llm/relais.env" ]]; then
+    SASI_RELAIS_JETON="$(sed -n 's/^SASI_RELAIS_JETON=//p' "$RACINE/llm/relais.env" | tail -n1)"
+    export SASI_RELAIS_JETON
+  fi
 
   etape "Serveur de messages (port $port_mqtt)"
   if port_occupe "$port_mqtt"; then

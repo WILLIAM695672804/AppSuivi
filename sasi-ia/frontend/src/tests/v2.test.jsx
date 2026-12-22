@@ -157,7 +157,8 @@ describe('menu principal', () => {
     render(<MenuLateral ecran="tableau" aller={aller} nbAlertes={0}
       session={{ nom: 'X', role: 'direction' }} />);
     fireEvent.click(screen.getByText('Interventions'));
-    fireEvent.click(screen.getByText('Assistant'));
-    expect(aller.mock.calls).toEqual([['interventions'], ['assistant']]);
+    fireEvent.click(screen.getByText('Recherche documentaire'));
+    fireEvent.click(screen.getByText('Discussion avec l’IA'));
+    expect(aller.mock.calls).toEqual([['interventions'], ['assistant'], ['discussion']]);
   });
 });

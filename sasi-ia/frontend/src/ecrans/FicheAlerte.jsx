@@ -192,6 +192,11 @@ export default function FicheAlerte({ id, aller }) {
               {alerte.etat !== 'cloturee' && peut(D.session, 'cloturer') && (
                 <Button variant="secondary" onClick={() => setDialogue(true)}>Clôturer</Button>
               )}
+              {D.mode === 'serveur' && (
+                <Button variant="quiet" onClick={() => aller('discussion', `alerte:${alerte.id}`)}>
+                  Discuter de cette alerte avec l’IA
+                </Button>
+              )}
               {peut(D.session, 'boite_noire') && D.mode === 'serveur' && (
                 <Button variant="quiet"
                   onClick={() => aller('decisions', `eq:${alerte.equipement}@${alerte.debut}`)}>

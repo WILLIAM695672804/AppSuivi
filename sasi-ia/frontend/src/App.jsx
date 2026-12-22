@@ -13,6 +13,10 @@ import Connexion from './ecrans/Connexion.jsx';
 import FicheAlerte from './ecrans/FicheAlerte.jsx';
 import Assistant from './ecrans/Assistant.jsx';
 import BoiteNoire from './ecrans/BoiteNoire.jsx';
+import Discussion from './ecrans/Discussion.jsx';
+import {
+  ArriveeAlerte, ArriveeQuestion, ATraiter, useQuestions,
+} from './composants/Signalements.jsx';
 import FicheEquipement from './ecrans/FicheEquipement.jsx';
 import Interventions from './ecrans/Interventions.jsx';
 import ListeAlertes from './ecrans/ListeAlertes.jsx';
@@ -61,6 +65,7 @@ const ECRANS = {
   assistant: Assistant,
   permis: PermisFeu,
   decisions: BoiteNoire,
+  discussion: Discussion,
   rapports: Rapports,
   administration: Administration,
   introuvable: NonTrouve,
@@ -81,6 +86,7 @@ export default function App() {
   const [erreur, setErreur] = useState(null);
   const [liaison, setLiaison] = useState(false);
   const [version, setVersion] = useState(0);
+  const [aTraiter, setATraiter] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -188,6 +194,9 @@ export default function App() {
     return () => { vivant = false; arreter(); };
   }, [exploitation, session, source, rafraichir]);
 
+  // Questions de l'IA : relues chaque minute, pour le volet « À traiter » et leur arrivée.
+  const questions = useQuestions(donnees && { ...donnees, session });
+
   const aller = useCallback((nom, identifiant = null) => {
     setEcran(nom);
     setCible(identifiant);
@@ -271,7 +280,11 @@ export default function App() {
         <MenuLateral ecran={entreeMenu(ecran)} aller={aller} session={session}
           nbAlertes={donnees.alertes.length} />
         <main>
+          <ArriveeAlerte D={{ ...donnees, session }} aller={aller} />
           <BarreHaute
+            nbATraiter={donnees.alertes.filter((a) => a.etat === 'ouverte').length
+              + (donnees.alerteTechnique ? 1 : 0) + questions.ouvertes.length}
+            ouvrirATraiter={donnees.mode === 'serveur' ? () => setATraiter(!aTraiter) : undefined}
             nomSite={donnees.nomSite}
             mode={donnees.mode}
             liaison={liaison}
@@ -295,6 +308,10 @@ export default function App() {
             <Ecran id={cible} aller={aller} />
           </LimiteErreur>
         </main>
+        <ATraiter D={{ ...donnees, session }} questions={questions} ouvert={aTraiter}
+          fermer={() => setATraiter(false)} aller={aller} />
+        <ArriveeQuestion D={{ ...donnees, session }} questions={questions}
+          urgenceEnCours={donnees.alertes.some((a) => a.niveau === 'urgence' && a.etat === 'ouverte')} />
         <ConfirmationIdentite />
       </div>
     </FournisseurDonnees>

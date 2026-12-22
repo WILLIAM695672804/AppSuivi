@@ -6,6 +6,19 @@ import { libelleAction } from '../../services/libellesAudit.js';
 import { Button, DataTable, EmptyState } from '../../systeme.js';
 
 
+function Sceau({ sceau }) {
+  const texte = `n=${sceau.entrees} · empreinte=${sceau.derniere_empreinte} · clé=${
+    sceau.cle ? 'oui' : 'non'} · le=${sceau.le}`;
+  return (
+    <div className="sceau-copie">
+      <input className="sasi-input" readOnly value={texte} aria-label="Sceau à recopier"
+        onFocus={(e) => e.target.select()} />
+      <Button variant="secondary" size="sm"
+        onClick={() => navigator.clipboard?.writeText(texte)}>Copier</Button>
+    </div>
+  );
+}
+
 /**
  * Journal d'audit : qui a fait quoi, quand, depuis où.
  *
@@ -41,7 +54,7 @@ export default function Audit() {
           <div role="status">
             <p><strong>Journal intact</strong> : {bilan.entrees} entrées vérifiées.</p>
             <p className="note">Sceau à recopier hors du serveur (carnet, courriel) :</p>
-            <pre className="sceau">{JSON.stringify(bilan.sceau, null, 2)}</pre>
+            <Sceau sceau={bilan.sceau} />
           </div>
         ) : (
           <p role="alert">

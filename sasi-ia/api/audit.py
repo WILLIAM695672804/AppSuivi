@@ -46,9 +46,14 @@ class JournalAudit:
         self._dernier = None          # (numero, empreinte), lu au premier ajout
 
     # ---------- empreinte ----------
-    def _sceller(self, entree):
+    def _sceller(self, entree, mode=None):
+        """Empreinte d'une entrée. « mode » : celui inscrit dans l'entrée (« hmac »),
+        sinon celui de ce journal. Un journal ouvert sans clé ne peut pas sceller en HMAC."""
         octets = _canonique(entree).encode("utf-8")
-        if self.cle:
+        mode = mode or entree.get("mode") or ("hmac" if self.cle else "sha256")
+        if mode == "hmac":
+            if not self.cle:
+                return None
             return hmac.new(self.cle, octets, hashlib.sha256).hexdigest()
         return hashlib.sha256(octets).hexdigest()
 
@@ -82,6 +87,8 @@ class JournalAudit:
                 "action": action, "cible": cible, "reussi": bool(reussi),
                 "details": details or {}, "precedente": precedente,
             }
+            if self.cle:
+                entree["mode"] = "hmac"            # couvert par l'empreinte, comme le reste
             entree["empreinte"] = self._sceller(entree)
             try:
                 self.chemin.parent.mkdir(parents=True, exist_ok=True)
@@ -121,7 +128,7 @@ class JournalAudit:
         if not self.chemin.exists():
             return {"intact": True, "entrees": 0, "rupture": None,
                     "sceau": self._sceau(0, ORIGINE)}
-        attendu_n, precedente = 0, ORIGINE
+        attendu_n, precedente, cle_en_service = 0, ORIGINE, False
         with self.chemin.open(encoding="utf-8") as fichier:
             for rang, ligne in enumerate(fichier, start=1):
                 if not ligne.strip():
@@ -135,8 +142,28 @@ class JournalAudit:
                                          f"numéro {fiche.get('n')} au lieu de {attendu_n + 1}")
                 if fiche.get("precedente") != precedente:
                     return self._rupture(attendu_n, rang, "chaînage rompu")
-                if not hmac.compare_digest(str(fiche.get("empreinte")), self._sceller(fiche)):
+                # Mode de scellement de l'entrée : inscrit (« hmac »), ou ancien
+                # format sans mention (SHA-256 simple, ou HMAC d'avant la mention).
+                if fiche.get("mode") == "hmac":
+                    if not self.cle:
+                        return self._rupture(attendu_n, rang, "clé AUDIT_CLE nécessaire pour vérifier")
+                    mode = "hmac"
+                elif hmac.compare_digest(str(fiche.get("empreinte")),
+                                         self._sceller(fiche, "sha256")):
+                    mode = "sha256"
+                elif self.cle and hmac.compare_digest(str(fiche.get("empreinte")),
+                                                      str(self._sceller(fiche, "hmac"))):
+                    mode = "hmac"
+                else:
                     return self._rupture(attendu_n, rang, "contenu modifié")
+                attendu = self._sceller(fiche, mode)
+                if attendu is None or not hmac.compare_digest(str(fiche.get("empreinte")), attendu):
+                    return self._rupture(attendu_n, rang, "contenu modifié")
+                # Une fois la clé en service, un retour au simple SHA-256 trahirait une
+                # chaîne refaite sans la clé.
+                if mode == "sha256" and cle_en_service:
+                    return self._rupture(attendu_n, rang, "scellement par clé abandonné")
+                cle_en_service = cle_en_service or mode == "hmac"
                 attendu_n, precedente = fiche["n"], fiche["empreinte"]
         return {"intact": True, "entrees": attendu_n, "rupture": None,
                 "sceau": self._sceau(attendu_n, precedente)}

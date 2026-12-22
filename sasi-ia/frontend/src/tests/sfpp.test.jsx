@@ -84,6 +84,6 @@ describe('administration du moteur SFPP', () => {
     render(<Rendu donnees={donnees}><MoteurSFPP /></Rendu>);
     expect(await screen.findByText(/en service : v1 · GMAO : journal/)).toBeInTheDocument();
     expect(screen.getByText(/Z2-MOT-01 : 100 %/)).toBeInTheDocument();
-    expect(screen.getByText('# Rapport SFPP')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Rapport SFPP' })).toBeInTheDocument();
   });
 });

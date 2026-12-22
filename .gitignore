@@ -55,3 +55,16 @@ sasi-ia/modeles/*_sfpp/*.pkl
 *.blend1
 sasi-ia/jumeau_blender/images_vitrine/
 sasi-ia/jumeau_blender/rapport/
+
+# Jumeau Blender : modèles 3D téléchargés (licences tierces, volumineux) et
+# maquette qui en est tirée, régénérables par modeles_3d/telecharger.py et
+# importer_modeles.py ; journaux du lanceur.
+sasi-ia/jumeau_blender/modeles_3d/fichiers/
+sasi-ia/jumeau_blender/usine_SIM01_modeles*.blend
+sasi-ia/jumeau_blender/journaux/
+
+# LLM local (poste de William) : modèle et moteur téléchargés, jamais dans Git
+sasi-ia/llm/modeles/
+sasi-ia/llm/moteur/
+sasi-ia/llm/journaux/
+sasi-ia/llm/relais.env

@@ -231,6 +231,25 @@ def test_decision_selon_le_role():
     assert autorisation.decider("POST", "/api/session", None)[0] == 200
 
 
+def test_passage_au_scellement_par_cle():
+    """Journal commencé sans clé, puis AUDIT_CLE renseignée : la chaîne reste
+    intacte ; un retour au SHA-256 simple après la clé est décelé."""
+    import json as module_json
+    import tempfile
+    from api.audit import JournalAudit
+    with tempfile.TemporaryDirectory() as dossier:
+        chemin = Path(dossier) / "audit.jsonl"
+        JournalAudit(chemin, cle="").ajouter("avant")
+        avec_cle = JournalAudit(chemin, cle="une-cle-secrete")
+        avec_cle.ajouter("apres")
+        assert avec_cle.verifier()["intact"], avec_cle.verifier()
+        assert not JournalAudit(chemin, cle="").verifier()["intact"], "clé nécessaire"
+        # une entrée sans clé ajoutée après coup (clé perdue ou chaîne refaite)
+        JournalAudit(chemin, cle="").ajouter("sans cle")
+        bilan = avec_cle.verifier()
+        assert not bilan["intact"] and "abandonné" in bilan["rupture"]["motif"], bilan
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     echecs = 0

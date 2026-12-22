@@ -71,6 +71,20 @@ REGLES = [
     ("GET", r"/api/audit/export", "audit", "exporter_audit"),
     ("GET", r"/api/audit(/.*)?", "audit", None),
 
+    # discussion avec l'IA (10B) : chacun ne voit que ses discussions
+    ("GET", r"/api/discussions", "voir", None),
+    ("POST", r"/api/discussions", "voir", "ouvrir_discussion"),
+    ("GET", r"/api/discussions/etat", "voir", None),
+    ("GET", r"/api/discussions/[^/]+", "voir", None),
+    ("POST", r"/api/discussions/[^/]+/messages", "voir", "question_a_l_ia"),
+    ("POST", r"/api/discussions/[^/]+/interrompre", "voir", None),
+    ("POST", r"/api/discussions/[^/]+/messages/[^/]+/avis", "voir", "avis_sur_reponse_ia"),
+    # relais du LLM local : authentifié par jeton (SASI_RELAIS_JETON), pas par compte
+    ("GET", r"/api/relais/travail", PUBLIC, None),
+    ("GET", r"/api/relais/outils", PUBLIC, None),
+    ("POST", r"/api/relais/outil", PUBLIC, None),
+    ("POST", r"/api/relais/reponse", PUBLIC, None),
+
     # boîte noire : la décision de l'IA et son calcul ; lire une trace est journalisé
     ("GET", r"/api/boite-noire", "boite_noire", None),
     ("GET", r"/api/boite-noire/[^/]+", "boite_noire", "consulter_boite_noire"),

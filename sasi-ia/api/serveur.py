@@ -753,6 +753,191 @@ def exporter_audit():
         "X-Sasi-Sceau": json.dumps(sceau, ensure_ascii=True)})
 
 
+# ---------------------------------------------------------------- discussion avec l'IA (10B)
+RELAIS_JETON = os.environ.get("SASI_RELAIS_JETON", "")
+RELAIS = {"vu_le": 0.0, "modele": None}          # dernier contact du poste de l'IA
+RELAIS_EN_LIGNE_S = 90
+ATTENTE_RELAIS_S = 25
+
+
+class NouvelleDiscussion(BaseModel):
+    equipement: str | None = Field(None, max_length=40)
+    alerte: str | None = Field(None, max_length=40)
+
+
+class QuestionIA(BaseModel):
+    texte: str = Field(max_length=4000)
+    equipement: str | None = Field(None, max_length=40)
+    alerte: str | None = Field(None, max_length=40)
+
+
+class AvisReponse(BaseModel):
+    avis: str = Field(max_length=20)
+    motif: str = Field("", max_length=500)
+
+
+class RendreReponse(BaseModel):
+    message: str = Field(max_length=40)
+    texte: str = Field(max_length=12000)
+    sources: list[dict] = Field(default_factory=list, max_length=20)
+    statut: str = Field("terminee", max_length=20)
+    modele: str | None = Field(None, max_length=120)
+
+
+class AppelOutil(BaseModel):
+    nom: str = Field(max_length=60)
+    arguments: dict = Field(default_factory=dict)
+
+
+def _discussions():
+    from api.discussions import Discussions
+    return Discussions(SITE)
+
+
+def _contexte(equipement, alerte):
+    contexte = {}
+    if equipement and equipement in SITE.equipements:
+        contexte["equipement"] = equipement
+    if alerte and REGISTRE.alerte(alerte) is not None:
+        contexte["alerte"] = alerte
+        contexte.setdefault("equipement", REGISTRE.alerte(alerte).get("equipement"))
+    return contexte
+
+
+def _relais_en_ligne():
+    return bool(RELAIS_JETON) and time.time() - RELAIS["vu_le"] < RELAIS_EN_LIGNE_S
+
+
+@app.get("/api/discussions/etat")
+def etat_ia_du_site():
+    """L'IA du site est-elle joignable ? Sinon, l'écran se replie sur la recherche."""
+    return {"configuree": bool(RELAIS_JETON), "en_ligne": _relais_en_ligne(),
+            "vu_le": RELAIS["vu_le"] or None, "modele": RELAIS["modele"]}
+
+
+@app.get("/api/discussions")
+def lire_discussions(requete: Request):
+    return _discussions().liste(requete.state.session["identifiant"])
+
+
+@app.post("/api/discussions")
+def ouvrir_discussion(demande: NouvelleDiscussion, requete: Request):
+    return _discussions().creer(requete.state.session["identifiant"],
+                                _contexte(demande.equipement, demande.alerte))
+
+
+@app.get("/api/discussions/{identifiant}")
+def lire_discussion(identifiant: str, requete: Request):
+    try:
+        return _discussions().lire(identifiant, requete.state.session["identifiant"])
+    except KeyError:
+        raise HTTPException(404, "Discussion introuvable")
+
+
+@app.post("/api/discussions/{identifiant}/messages")
+def poser_question(identifiant: str, demande: QuestionIA, requete: Request):
+    contexte = (_contexte(demande.equipement, demande.alerte)
+                if demande.equipement or demande.alerte else None)
+    try:
+        return _discussions().poser(identifiant, requete.state.session["identifiant"],
+                                    demande.texte, contexte)
+    except KeyError:
+        raise HTTPException(404, "Discussion introuvable")
+    except ValueError as souci:
+        raise HTTPException(400, str(souci))
+
+
+@app.post("/api/discussions/{identifiant}/interrompre")
+def interrompre_reponse(identifiant: str, requete: Request):
+    try:
+        return _discussions().interrompre(identifiant, requete.state.session["identifiant"])
+    except KeyError:
+        raise HTTPException(404, "Discussion introuvable")
+
+
+@app.post("/api/discussions/{identifiant}/messages/{message}/avis")
+def donner_avis(identifiant: str, message: str, demande: AvisReponse, requete: Request):
+    try:
+        return _discussions().avis(identifiant, requete.state.session["identifiant"], message,
+                                   demande.avis, demande.motif)
+    except KeyError:
+        raise HTTPException(404, "Réponse introuvable")
+    except ValueError as souci:
+        raise HTTPException(400, str(souci))
+
+
+def _verifier_relais(requete):
+    """Le poste de l'IA présente le jeton partagé ; comparaison en temps constant."""
+    import hmac as module_hmac
+    if not RELAIS_JETON:
+        raise HTTPException(503, "Relais de l'IA non configuré (SASI_RELAIS_JETON).")
+    fourni = requete.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    if not module_hmac.compare_digest(fourni.encode(), RELAIS_JETON.encode()):
+        AUDIT.ajouter("relais_refuse", adresse=adresse_client(requete), reussi=False)
+        raise HTTPException(401, "Jeton du relais refusé.")
+    RELAIS["vu_le"] = time.time()
+    RELAIS["modele"] = requete.headers.get("x-sasi-modele", RELAIS["modele"])
+
+
+def _outils():
+    from alertes.interventions import RegistreInterventions
+    from api.outils_ia import Outils
+    from ia import assistant as module_assistant
+    from ia import causes
+    from ia import retours as module_retours
+    from ia.boite_noire import Archive
+
+    def corpus():
+        return module_assistant.corpus(
+            SITE, REGISTRE.liste_alertes(), RegistreInterventions(SITE).tous(),
+            module_retours.Registre(SITE).retours, causes.BIBLIOTHEQUE)
+    return Outils(SITE, REGISTRE, Archive(SITE), lambda: RegistreInterventions(SITE).tous(),
+                  corpus, module_assistant.rechercher)
+
+
+@app.get("/api/relais/travail")
+async def relais_travail(requete: Request):
+    """Attente longue : renvoie la prochaine question dès qu'il y en a une (25 s au plus)."""
+    _verifier_relais(requete)
+    fin = time.time() + ATTENTE_RELAIS_S
+    while True:
+        travail = _discussions().prendre()
+        if travail is not None:
+            travail["site"] = {"identifiant": SITE.identifiant, "nom": SITE.nom}
+            return travail
+        if time.time() >= fin:
+            return Response(status_code=204)
+        RELAIS["vu_le"] = time.time()
+        await asyncio.sleep(1.0)
+
+
+@app.get("/api/relais/outils")
+def relais_outils(requete: Request):
+    from api.outils_ia import OUTILS
+    _verifier_relais(requete)
+    return OUTILS
+
+
+@app.post("/api/relais/outil")
+def relais_outil(demande: AppelOutil, requete: Request):
+    """Un outil en lecture seule, exécuté ici, sur les données du site."""
+    _verifier_relais(requete)
+    return _outils().executer(demande.nom, demande.arguments)
+
+
+@app.post("/api/relais/reponse")
+def relais_reponse(demande: RendreReponse, requete: Request):
+    _verifier_relais(requete)
+    try:
+        message = _discussions().rendre(demande.message, demande.texte, demande.sources,
+                                        demande.statut, demande.modele)
+    except KeyError:
+        raise HTTPException(404, "Réponse inconnue")
+    except ValueError as souci:
+        raise HTTPException(400, str(souci))
+    return {"statut": message["statut"]}
+
+
 # ---------------------------------------------------------------- boîte noire
 def _archive_traces():
     from ia.boite_noire import Archive

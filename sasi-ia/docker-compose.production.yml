@@ -32,6 +32,8 @@ x-python: &python
     SASI_PROXY_DE_CONFIANCE: "1"
     # Clé du journal d'audit : sans elle, une chaîne recalculée resterait valide.
     SASI_AUDIT_CLE: ${AUDIT_CLE:-}
+    # jeton partagé avec le poste qui héberge le LLM (llm/relais.env)
+    SASI_RELAIS_JETON: ${SASI_RELAIS_JETON:-}
     # Liaison GMAO (sfpp/gmao.py) : journal, webhook ou odoo
     SASI_GMAO: ${SASI_GMAO:-journal}
     SASI_GMAO_URL: ${SASI_GMAO_URL:-}

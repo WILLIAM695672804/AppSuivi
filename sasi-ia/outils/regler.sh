@@ -108,6 +108,14 @@ unset MDP MDP2
 MOT_DE_PASSE_BASE=$(openssl rand -hex 24)
 MQTT_MOT_DE_PASSE=$(openssl rand -hex 24)
 
+# Clé du journal d'audit et jeton du relais de l'IA : CONSERVÉS d'un réglage à
+# l'autre. Changer AUDIT_CLE rendrait invérifiables les entrées déjà scellées ;
+# changer le jeton couperait le poste de l'IA jusqu'à sa mise à jour.
+ancienne() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n1; }
+AUDIT_CLE=$(ancienne AUDIT_CLE); [ -n "$AUDIT_CLE" ] || AUDIT_CLE=$(openssl rand -hex 32)
+SASI_RELAIS_JETON=$(ancienne SASI_RELAIS_JETON)
+[ -n "$SASI_RELAIS_JETON" ] || SASI_RELAIS_JETON=$(openssl rand -hex 32)
+
 [ -f .env ] && cp -f .env .env.precedent
 
 {
@@ -121,6 +129,8 @@ MQTT_MOT_DE_PASSE=$(openssl rand -hex 24)
     echo "COURRIEL_ADMINISTRATEUR=$COURRIEL_ADMINISTRATEUR"
     echo "SASI_SITE=$SASI_SITE"
     echo "PERIODE_PANNE_S=900"
+    echo "AUDIT_CLE=$AUDIT_CLE"
+    echo "SASI_RELAIS_JETON=$SASI_RELAIS_JETON"
 } > .env
 chmod 600 .env
 
@@ -135,7 +145,7 @@ else
     exit 1
 fi
 
-sed 's/^\(MOT_DE_PASSE_BASE\|MQTT_MOT_DE_PASSE\)=.*/\1=…/' .env | sed 's/^/  /'
+sed 's/^\(MOT_DE_PASSE_BASE\|MQTT_MOT_DE_PASSE\|AUDIT_CLE\|SASI_RELAIS_JETON\)=.*/\1=…/' .env | sed 's/^/  /'
 
 titre "Fichier .env écrit"
 if [ -n "$EMPREINTE" ]; then

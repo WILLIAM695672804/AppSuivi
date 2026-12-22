@@ -156,6 +156,13 @@ export const SourceExemple = {
   async cameras() { return D_EXEMPLE.cameras; },
   async contours() { return { contours: [] }; },
   async boiteNoire() { return []; },
+  async etatIA() { return { configuree: false, en_ligne: false }; },
+  async discussions() { return []; },
+  async discussion() { throw new Error(SERVEUR_NECESSAIRE); },
+  async ouvrirDiscussion() { throw new Error(SERVEUR_NECESSAIRE); },
+  async poserQuestion() { throw new Error(SERVEUR_NECESSAIRE); },
+  async interrompreReponse() { throw new Error(SERVEUR_NECESSAIRE); },
+  async avisReponse() { throw new Error(SERVEUR_NECESSAIRE); },
   async trace() { throw new Error(SERVEUR_NECESSAIRE); },
   async enregistrerContours() { throw new Error(SERVEUR_NECESSAIRE); },
   async serie(equipement, options) { return D_EXEMPLE.serie(equipement, options); },
@@ -326,6 +333,20 @@ export function SourceServeur(base = '') {
 
     async rapport() { return lire('/api/rapports/hebdomadaire'); },
     async cameras() { return lire('/api/cameras'); },
+    async etatIA() { return lire('/api/discussions/etat'); },
+    async discussions() { return lire('/api/discussions'); },
+    async discussion(id) { return lire(`/api/discussions/${encodeURIComponent(id)}`); },
+    async ouvrirDiscussion(contexte = {}) { return envoyer('/api/discussions', contexte); },
+    async poserQuestion(id, corps) {
+      return envoyer(`/api/discussions/${encodeURIComponent(id)}/messages`, corps);
+    },
+    async interrompreReponse(id) {
+      return envoyer(`/api/discussions/${encodeURIComponent(id)}/interrompre`, {});
+    },
+    async avisReponse(id, message, avis, motif = '') {
+      return envoyer(`/api/discussions/${encodeURIComponent(id)}/messages/${
+        encodeURIComponent(message)}/avis`, { avis, motif });
+    },
     async boiteNoire({ equipement = '', nombre = 100, heures = 0 } = {}) {
       return lire(`/api/boite-noire?nombre=${nombre}&heures=${heures}`
         + (equipement ? `&equipement=${encodeURIComponent(equipement)}` : ''));
@@ -519,6 +540,13 @@ export async function chargerTout(source) {
     mettreEnService: (version, par) => source.mettreEnService(version, par),
     chargerRapport: () => source.rapport(),
     boiteNoire: (filtres) => source.boiteNoire(filtres),
+    etatIA: () => source.etatIA(),
+    discussions: () => source.discussions(),
+    discussion: (id) => source.discussion(id),
+    ouvrirDiscussion: (contexte) => source.ouvrirDiscussion(contexte),
+    poserQuestion: (id, corps) => source.poserQuestion(id, corps),
+    interrompreReponse: (id) => source.interrompreReponse(id),
+    avisReponse: (id, message, avis, motif) => source.avisReponse(id, message, avis, motif),
     trace: (identifiant) => source.trace(identifiant),
     contours: (camera) => source.contours(camera),
     enregistrerContours: (camera, contours) => source.enregistrerContours(camera, contours),

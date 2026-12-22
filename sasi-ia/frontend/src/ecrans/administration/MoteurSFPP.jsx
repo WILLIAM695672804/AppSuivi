@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
 import Panneau from '../../composants/Panneau.jsx';
+import RapportMarkdown from '../../composants/RapportMarkdown.jsx';
 import { useDonnees } from '../../services/donnees.jsx';
 import { DataTable, EmptyState } from '../../systeme.js';
 
@@ -49,7 +50,7 @@ export default function MoteurSFPP() {
       </Panneau>
       {etat.rapport && (
         <Panneau titre="Rapport du protocole de validation">
-          <pre className="rapport-brut">{etat.rapport}</pre>
+          <RapportMarkdown texte={etat.rapport} />
         </Panneau>
       )}
     </>
