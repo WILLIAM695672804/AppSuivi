@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import BoiteNoire from '../ecrans/BoiteNoire.jsx';
+import BoiteNoire, { lireCible } from '../ecrans/BoiteNoire.jsx';
 import { FournisseurDonnees } from '../services/donnees.jsx';
 
 const TRACE = {
@@ -43,5 +43,13 @@ describe('boîte noire', () => {
     const D = afficher('eq:Z2-CHE-01@100000');
     await waitFor(() => expect(D.trace).toHaveBeenCalledWith(TRACE.id));
     expect(D.boiteNoire).toHaveBeenCalledWith(expect.objectContaining({ equipement: 'Z2-CHE-01' }));
+  });
+});
+
+describe('lien d’une alerte vers sa décision', () => {
+  it('accepte un instant entier ou décimal', () => {
+    expect(lireCible('eq:Z4-CHV-01@1798385927490')).toEqual({ equipement: 'Z4-CHV-01', instant: 1798385927.49 });
+    expect(lireCible('eq:Z4-CHV-01@1798385927490.168').equipement).toBe('Z4-CHV-01');
+    expect(lireCible('Z4-CHV-01-1798385927490-t')).toBeNull();
   });
 });

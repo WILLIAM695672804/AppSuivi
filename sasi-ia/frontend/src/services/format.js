@@ -37,3 +37,9 @@ export function signe(valeur, decimales = 1) {
     minimumFractionDigits: decimales, maximumFractionDigits: decimales });
   return `${valeur >= 0 ? '+' : '−'}${texte}`;
 }
+
+/** Température au format du site : « 52,4 °C », ou un tiret sans valeur. */
+export function degres(valeur) {
+  if (valeur === null || valeur === undefined || !Number.isFinite(Number(valeur))) return '—';
+  return `${Number(valeur).toFixed(1).replace('.', ',')} °C`;
+}

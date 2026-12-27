@@ -119,4 +119,24 @@ describe('bon d’intervention (A-05)', () => {
     fireEvent.click(bouton);
     expect(surCloture).toHaveBeenCalledWith(expect.objectContaining({ bon_ouvert_assume: true }));
   });
+
+  it('lit la bibliothèque des causes telle que le serveur la renvoie', async () => {
+    const { default: DialogueCloture } = await import('../composants/DialogueCloture.jsx');
+    const donnees = await donneesExemple('technicien');
+    const alerte = donnees.alertes[0];
+    const famille = donnees.parId[alerte.equipement].famille;
+    // forme réelle de /api/causes : dictionnaires { cause: [probabilité, intensité] }
+    donnees.causes = vi.fn().mockResolvedValue({
+      signatures: { derive_lente: { libelle: 'Dérive lente : usure', action: '' },
+        derive_froid: { libelle: 'Dérive froide : sonde', action: '' } },
+      par_famille: { [famille]: { derive_lente: [0.2, 6] } },
+      froid: { derive_froid: [0.02, 1.5] },
+    });
+    render(<Rendu donnees={donnees}><DialogueCloture alerte={alerte} ouvert
+      surFermeture={vi.fn()} surCloture={vi.fn()} /></Rendu>);
+    await waitFor(() => expect(donnees.causes).toHaveBeenCalled());
+    fireEvent.change(screen.getByRole('dialog').querySelector('select'), { target: { value: 'oui' } });
+    expect(await screen.findByRole('option', { name: 'Dérive lente' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Dérive froide' })).toBeInTheDocument();
+  });
 });

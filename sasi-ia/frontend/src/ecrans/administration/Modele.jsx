@@ -1,3 +1,4 @@
+import ActionAdmin from '../../composants/ActionAdmin.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import EnAttente from '../../composants/EnAttente.jsx';
@@ -151,9 +152,11 @@ export default function Modele() {
 
         {administre && (
           <div className="boutons-ligne">
-            <Button variant="primary" onClick={lancer} disabled={enCours}>
-              {enCours ? 'Entraînement en cours…' : 'Réentraîner le modèle'}
-            </Button>
+            <ActionAdmin>
+              <Button variant="primary" size="sm" onClick={lancer} disabled={enCours}>
+                {enCours ? 'Entraînement en cours…' : 'Réentraîner le modèle'}
+              </Button>
+            </ActionAdmin>
             <span className="precision">
               L’entraînement dure quelques minutes. La surveillance continue pendant ce
               temps, et la nouvelle version n’entre en service que si vous le décidez.

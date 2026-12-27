@@ -32,7 +32,7 @@ export default function PanneauAssistant({ equipement = null, surReponse }) {
   };
 
   return (
-    <Panneau titre="Assistant de diagnostic"
+    <Panneau titre="Interroger les documents"
       complement={equipement ? `${equipement.nom} · documents du site, sources citées`
         : 'tout le site · documents du site, sources citées'}>
       <Field label="Votre question"

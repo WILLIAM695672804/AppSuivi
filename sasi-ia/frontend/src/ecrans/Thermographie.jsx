@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 
 import Panneau from '../composants/Panneau.jsx';
+import { date } from '../services/format.js';
 import { useDonnees } from '../services/donnees.jsx';
-import { Button, DataTable, EmptyState, Field, Select } from '../systeme.js';
+import { Button, Chip, DataTable, EmptyState, StatCard } from '../systeme.js';
 
 const ETATS = ['critique', 'à inspecter', 'à surveiller', 'conforme', 'sans mesure'];
 
@@ -33,39 +34,42 @@ export default function Thermographie() {
 
   return (
     <div className="onglet-contenu">
-      <div className="filtres">
-        <Field label="Période">
-          <Select value={jours} onChange={(e) => setJours(e.target.value)}>
-            <option value="7">7 jours</option>
-            <option value="30">30 jours</option>
-            <option value="90">90 jours</option>
-            <option value="365">12 mois</option>
-          </Select>
-        </Field>
-        {url && (
-          <span className="filtres-fin">
-            <Button variant="secondary" size="sm"
-              onClick={() => window.open(url, '_blank', 'noopener')}>
-              Version imprimable
-            </Button>
-          </span>
-        )}
-      </div>
+      <section className="panneau">
+        <div className="lg" role="group" aria-label="Période du rapport">
+          <span className="petit">Période</span>
+          {[['7', '7 jours'], ['30', '30 jours'], ['90', '90 jours'], ['365', '12 mois']].map(([v, l]) => (
+            <Chip key={v} label={l} selected={String(jours) === v} onClick={() => setJours(v)} />
+          ))}
+          {url && (
+            <span className="fin">
+              <Button variant="secondary" size="sm" icon="print"
+                onClick={() => window.open(url, '_blank', 'noopener')}>
+                Version imprimable
+              </Button>
+            </span>
+          )}
+        </div>
+      </section>
       {erreur && <p className="note" role="alert">{erreur}</p>}
       {!rapport ? (
         <EmptyState title="Rapport indisponible" tone="neutral">
           Il est calculé par le serveur à partir des mesures conservées.
         </EmptyState>
       ) : (
-        <Panneau titre="Équipements" complement={ETATS.map(
-          (e) => `${rapport.synthese[e] || 0} ${e}`).join(' · ')}>
+        <>
+        <div className="g5">
+          {ETATS.map((e) => (
+            <StatCard key={e} size="lg" label={e.charAt(0).toUpperCase() + e.slice(1)}
+              value={String(rapport.synthese[e] || 0)} />
+          ))}
+        </div>
+        <Panneau titre="Équipements" complement={rapport.periode_couverte?.[0] ? `du ${date(rapport.periode_couverte[0] * 1000)} au ${date(rapport.periode_couverte[1] * 1000)}` : undefined}>
           <DataTable
             rowKey="equipement"
             rows={rapport.equipements}
             columns={[
               { key: 'nom', label: 'Équipement', render: (l) => (
-                <div><div className="cellule-forte">{l.nom}</div>
-                  <div className="cellule-douce">{l.equipement} · zone {l.zone}</div></div>) },
+                <div className="deux"><b>{l.nom}</b><span>{l.equipement} · zone {l.zone}</span></div>) },
               { key: 't_max', label: 'T max', align: 'right', width: 90,
                 render: (l) => nombre(l.t_max, ' °C') },
               { key: 'part_hors_plage', label: 'Hors plage', align: 'right', width: 110,
@@ -80,8 +84,9 @@ export default function Thermographie() {
                 render: (l) => <span className="cellule-raison">{l.motif || '—'}</span> },
             ]}
           />
-          <p className="note">{rapport.reference}</p>
+          <p className="pied">{rapport.reference}</p>
         </Panneau>
+        </>
       )}
     </div>
   );

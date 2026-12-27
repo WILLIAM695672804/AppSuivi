@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
 
 import JournalSuspensions from '../composants/JournalSuspensions.jsx';
-import Onglets from '../composants/Onglets.jsx';
 import Panneau from '../composants/Panneau.jsx';
 import PerformanceAlertes from './PerformanceAlertes.jsx';
 import Thermographie from './Thermographie.jsx';
 import { useDonnees } from '../services/donnees.jsx';
 import { pourcentage } from '../services/format.js';
 import {
-  Button, DataTable, EmptyState, LEVEL_LABEL, LevelBadge, NIVEAUX, StatCard,
+  Button, Chip, DataTable, EmptyState, LEVEL_LABEL, LevelBadge, NIVEAUX, StatCard,
 } from '../systeme.js';
 
 // Chaque niveau a sa hachure : le rapport reste lisible imprimé en noir et blanc.
@@ -107,11 +106,24 @@ export default function Rapports({ id }) {
   const [onglet, setOnglet] = useState(ONGLETS.some((o) => o.clef === id) ? id : 'semaine');
   return (
     <div className="ecran ecran-rapport">
-      <Onglets onglets={ONGLETS} actif={onglet} surChangement={setOnglet} />
+      <div className="titre">
+        <h1>Rapports</h1>
+        <div className="fin" role="tablist" aria-label="Choix du rapport">
+          {ONGLETS.map((o) => (
+            <Chip key={o.clef} label={o.libelle} selected={onglet === o.clef} role="tab"
+              aria-selected={onglet === o.clef} onClick={() => setOnglet(o.clef)} />
+          ))}
+          {onglet !== 'thermographie' && (
+            <Button variant="secondary" size="sm" icon="print" onClick={() => window.print()}>Imprimer</Button>
+          )}
+        </div>
+      </div>
       {onglet === 'performance' && <PerformanceAlertes />}
       {onglet === 'thermographie' && <Thermographie />}
       {onglet === 'semaine' && <BilanSemaine />}
-      {onglet === 'suspensions' && <JournalSuspensions />}
+      {onglet === 'suspensions' && (
+        <JournalSuspensions synthese titre="Qui a suspendu quoi, pourquoi et jusqu’à quand" />
+      )}
     </div>
   );
 }
@@ -129,8 +141,7 @@ function BilanSemaine() {
 
   if (!r || !r.alertes) {
     return (
-      <div>
-        <h1>Rapports</h1>
+      <div className="st">
         <EmptyState title="Aucune alerte sur la période" tone="ok">
           Le rapport reste utile : la surveillance a fonctionné et les équipements
           sont restés dans leur comportement habituel.
@@ -142,26 +153,18 @@ function BilanSemaine() {
   const variation = r.alertes - (r.alertesPrecedentes || 0);
 
   return (
-    <div>
-      <h1>
-        Rapports
-        <span className="titre-compte">{r.periode}</span>
-        <span className="filtres-fin">
-          <Button variant="secondary" size="sm" onClick={() => window.print()}>
-            Imprimer
-          </Button>
-        </span>
-      </h1>
+    <div className="st">
+      <div className="lg"><span className="fort">{r.periode}</span></div>
 
-      <div className="compteurs">
+      <div className="g4">
         <StatCard label="Alertes de la semaine" size="lg" value={String(r.alertes)}
           delta={r.alertesPrecedentes
             ? { text: `${variation > 0 ? '+' : ''}${variation}`,
               direction: variation > 0 ? 'up' : 'down' } : undefined}
           caption={r.alertesPrecedentes ? `semaine précédente : ${r.alertesPrecedentes}` : undefined} />
-        <StatCard label="Délai de prise en charge" size="lg"
+        <StatCard label="Prise en charge, médiane" size="lg"
           value={r.delaiMedian === null ? '—' : String(r.delaiMedian)} unit="min"
-          caption={r.delaiMaximum ? `médiane · maximum ${r.delaiMaximum} min` : undefined} />
+          caption={r.delaiMaximum ? `maximum : ${r.delaiMaximum} min` : undefined} />
         <StatCard label="Alertes justifiées" size="lg"
           value={String(Math.round((r.justifiees / r.alertes) * 100))} unit="%"
           caption={`${r.justifiees} sur ${r.alertes}`} />
@@ -172,7 +175,7 @@ function BilanSemaine() {
       </div>
       {r.note && <p className="note">{r.note}</p>}
 
-      <div className="deux-colonnes">
+      <div className="g2">
         <Panneau titre="Alertes par zone et par niveau" complement={`${r.alertes} alertes`}>
           <BarresParZone lignes={r.parZone} />
         </Panneau>
@@ -200,16 +203,19 @@ function BilanSemaine() {
 
       {r.cameras?.length > 0 && (
         <Panneau titre="Disponibilité par caméra" complement="sur la période">
-          <DataTable
-            rowKey="camera"
-            rows={r.cameras}
-            columns={[
-              { key: 'camera', label: 'Caméra', width: 150 },
-              { key: 'disponibilite', label: 'Disponibilité', numeric: true, align: 'right',
-                width: 150, render: (l) => pourcentage(l.disponibilite, 1) },
-              { key: 'sansMesure', label: 'Temps sans mesure', align: 'right' },
-            ]}
-          />
+          <div className="g4">
+            {r.cameras.map((l) => (
+              <div className="st8 camera-dispo" key={l.camera}>
+                <div className="lg"><span className="mono">{l.camera}</span>
+                  <b className="mono">{pourcentage(l.disponibilite, 1)}</b></div>
+                <span className="jauge" role="meter" aria-label={`Disponibilité de ${l.camera}`}
+                  aria-valuemin={0} aria-valuemax={100} aria-valuenow={Number(l.disponibilite) || 0}>
+                  <i style={{ width: `${Math.max(0, Math.min(100, Number(l.disponibilite) || 0))}%` }} />
+                </span>
+                <span className="petit">sans mesure : {l.sansMesure}</span>
+              </div>
+            ))}
+          </div>
         </Panneau>
       )}
     </div>

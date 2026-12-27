@@ -6,7 +6,7 @@ import PanneauIntervention from '../composants/PanneauIntervention.jsx';
 import PanneauPreuves from '../composants/PanneauPreuves.jsx';
 import Panneau from '../composants/Panneau.jsx';
 import { useDonnees, useSerie } from '../services/donnees.jsx';
-import { depuis, heure, signe } from '../services/format.js';
+import { depuis, duree, heure, signe } from '../services/format.js';
 import { peut, rolesAutorises } from '../services/session.js';
 import {
   Button, LEVEL_LABEL, LevelBadge, STATE_LABEL, StatCard, StatusBanner,
@@ -59,26 +59,62 @@ export default function FicheAlerte({ id, aller }) {
     return <div className="ecran"><h1>Alerte introuvable</h1></div>;
   }
   const ecart = (alerte.tMesuree ?? 0) - (alerte.tAttendue ?? 0);
+  const close = alerte.etat === 'cloturee';
+  const urgence = alerte.niveau === 'urgence' && !close;
+  const causes = alerte.causes?.length ? alerte.causes
+    : alerte.cause ? [{ type: 'cause', libelle: alerte.cause, probabilite: alerte.causeProbabilite }] : [];
+  const cloture = (alerte.evenements || []).find((e) => e.type === 'cloture');
+  const aPrevision = !close && alerte.risque !== null && alerte.risque !== undefined;
 
   return (
     <div className="ecran">
-      <button type="button" className="fil" onClick={() => aller('alertes')}>‹ Alertes</button>
+      <div><button type="button" className="lien" onClick={() => aller('alertes')}>‹ Alertes</button></div>
 
-      <div className="fiche-entete">
-        <LevelBadge level={alerte.niveau} size="lg" tone="solid" />
-        <div>
-          <h1>{eq.nom}</h1>
-          <p className="fiche-sous-titre">
-            {alerte.id} · {eq.id} · Zone {eq.zone} · {D.familles[eq.famille] || ''}
-            {' · '}{STATE_LABEL[alerte.etat]} · {depuis(alerte.debut, D.maintenant)}
-          </p>
-        </div>
-      </div>
+      <div className="large fiche">
+        <section className={`panneau carte-fiche carte-alerte${urgence ? ' urgence' : ''}`}>
+          <div>
+            <div className="tete">
+              <h1>{eq.nom}</h1>
+              <LevelBadge level={alerte.niveau} tone="solid" />
+            </div>
+            <p>
+              {alerte.id} · {eq.id} · Zone {eq.zone} · {STATE_LABEL[alerte.etat]?.toLowerCase()}
+              {alerte.assignee ? ` à ${alerte.assignee}` : ''} · {depuis(alerte.debut, D.maintenant)}
+              {alerte.relance ? ' · relance envoyée' : ''}
+            </p>
+          </div>
+          {!close && (
+            <div className="lg boutons">
+              {alerte.etat === 'ouverte' && peut(D.session, 'prendre_en_charge') && (
+                <Button variant="primary" size="sm"
+                  onClick={() => D.action(alerte.equipement, 'acquitter', { par: D.session.nom })}>
+                  Prendre en charge
+                </Button>
+              )}
+              {peut(D.session, 'assigner') && (
+                <Button variant="secondary" size="sm"
+                  onClick={() => D.action(alerte.equipement, 'assigner',
+                    { par: D.session.nom, a_qui: 'technicien' })}>
+                  {alerte.assignee ? 'Réassigner' : 'Assigner à un technicien'}
+                </Button>
+              )}
+              {peut(D.session, 'cloturer') && (
+                <Button variant="secondary" size="sm" onClick={() => setDialogue(true)}>Clôturer</Button>
+              )}
+            </div>
+          )}
+        </section>
 
-      <div className="deux-colonnes">
-        <div>
-          <Panneau titre="Raison">
-            <div className="compteurs compteurs-trois">
+        <div className="st fiche-corps">
+          <section className="panneau st">
+            <p className="raison">{alerte.raison}</p>
+            {alerte.action && (
+              <div className="action">
+                <h3>{close ? 'Action qui était conseillée' : urgence ? 'Action conseillée, maintenant' : 'Action conseillée'}</h3>
+                <p>{alerte.action}</p>
+              </div>
+            )}
+            <div className="g3">
               <StatCard label="Température mesurée" size="lg" unit="°C"
                 value={formatTemperature(alerte.tMesuree)} />
               <StatCard label="Température attendue" size="lg" unit="°C"
@@ -87,74 +123,16 @@ export default function FicheAlerte({ id, aller }) {
                 value={formatTemperature(ecart)}
                 delta={{ text: `${signe(ecart)} °C`, direction: ecart >= 0 ? 'up' : 'down' }} />
             </div>
-            <p className="raison">{alerte.raison}</p>
-            {alerte.facteurs?.length > 0 && (
-              <>
-                <h3>Facteurs d’influence</h3>
-                <ul className="facteurs">
-                  {alerte.facteurs.map((f, i) => <li key={i}>{f}</li>)}
-                </ul>
-              </>
+            {!close && !peut(D.session, 'cloturer') && (
+              <p className="pied">
+                Clôture réservée au rôle {rolesAutorises('cloturer')} : c’est la personne
+                intervenue qui dit si l’alerte était justifiée.
+              </p>
             )}
-            <div className="action-conseillee">
-              <h3>Action conseillée</h3>
-              <p>{alerte.action}</p>
-            </div>
-          </Panneau>
+          </section>
 
-          {(alerte.cause || alerte.neta || alerte.mesureFiable === false) && (
-            <Panneau titre="Diagnostic">
-              {alerte.mesureFiable === false && (
-                <StatusBanner kind="technique" title="Mesure peu fiable">
-                  {alerte.fiabilite || 'Surface trop réfléchissante pour une mesure sûre.'}
-                  {' '}L’alerte est plafonnée à « surveillance », sauf seuil fixe d’urgence.
-                </StatusBanner>
-              )}
-              {alerte.cause && (
-                <div className="cause-probable">
-                  <h3>Cause probable</h3>
-                  <p>
-                    <strong>{alerte.cause}</strong>
-                    {alerte.causeProbabilite != null
-                      && ` — ${Math.round(alerte.causeProbabilite * 100)} %`}
-                  </p>
-                  {alerte.actionCause && <p>{alerte.actionCause}</p>}
-                  {alerte.causes.length > 1 && (
-                    <ul className="facteurs">
-                      {alerte.causes.slice(1).map((c) => (
-                        <li key={c.type}>
-                          Autre piste : {c.libelle.split(' :')[0]}
-                          {' '}({Math.round(c.probabilite * 100)} %)
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <p className="note">
-                    Tirée de la forme de la montée, rapprochée d’une bibliothèque de
-                    signatures. À confirmer sur place : indiquez la cause constatée à la clôture.
-                  </p>
-                </div>
-              )}
-              {alerte.neta && alerte.neta.ecart != null && (
-                <div>
-                  <h3>Critère électrique NETA</h3>
-                  <p>
-                    Écart avec les phases semblables : {formatTemperature(alerte.neta.ecart)} °C,
-                    {' '}{CLASSES_NETA[alerte.neta.classe] || alerte.neta.classe}.
-                  </p>
-                  {!alerte.neta.charge_suffisante && (
-                    <p className="note">
-                      Charge inférieure à 40 % : la norme ne s’applique pas pleinement,
-                      le classement est plafonné à « information ».
-                    </p>
-                  )}
-                </div>
-              )}
-            </Panneau>
-          )}
-
-          <Panneau titre="24 dernières heures">
-            {!donnees ? <EnAttente hauteur={320} /> : (
+          <Panneau titre="24 dernières heures" complement="la période de l’alerte est marquée sur la courbe">
+            {!donnees ? <EnAttente hauteur={280} /> : (
               <TemperatureChart
                 series={[{ id: eq.id, label: eq.nom, points: donnees.mesure }]}
                 expected={{ points: donnees.attendu }}
@@ -165,90 +143,92 @@ export default function FicheAlerte({ id, aller }) {
                 ]}
                 periods={[{ from: alerte.debut, to: alerte.fin || D.maintenant,
                   level: alerte.niveau }]}
-                height={320}
+                height={280}
                 caption="Mesure en trait plein, température attendue en pointillé."
               />
             )}
           </Panneau>
+
+          <div className="g2">
+            <Panneau titre="Diagnostic" complement="à confirmer sur place">
+              {alerte.mesureFiable === false && (
+                <StatusBanner kind="technique" title="Mesure peu fiable">
+                  {alerte.fiabilite || 'Surface trop réfléchissante pour une mesure sûre.'}
+                  {' '}L’alerte est plafonnée à « surveillance », sauf seuil fixe d’urgence.
+                </StatusBanner>
+              )}
+              {causes.length > 0 ? (
+                <div className="st8">
+                  {causes.map((c, i) => (
+                    <div className="barre-l barre-cause" key={c.type || i}>
+                      <span>{i === 0 ? (c.libelle || alerte.cause) : `Autre piste : ${String(c.libelle).split(' :')[0]}`}</span>
+                      <span className="jauge"><i style={{ width: `${Math.round((c.probabilite || 0) * 100)}%` }} /></span>
+                      <span className="v">{c.probabilite != null ? `${Math.round(c.probabilite * 100)} %` : '—'}</span>
+                    </div>
+                  ))}
+                  {alerte.actionCause && <p>{alerte.actionCause}</p>}
+                </div>
+              ) : <p className="note">Aucune cause proposée : la forme de la montée ne ressemble à aucune signature connue.</p>}
+              {alerte.facteurs?.length > 0 && (
+                <div className="st8">
+                  <div className="h3">Facteurs d’influence</div>
+                  {alerte.facteurs.map((f, i) => <p key={i} className="facteur">{f}</p>)}
+                </div>
+              )}
+              {alerte.neta && alerte.neta.ecart != null && (
+                <div className="action">
+                  <h3>Critère électrique NETA</h3>
+                  <p className="action-texte">
+                    Écart avec les phases semblables : {formatTemperature(alerte.neta.ecart)} °C,
+                    {' '}{CLASSES_NETA[alerte.neta.classe] || alerte.neta.classe}.
+                    {!alerte.neta.charge_suffisante && ' Charge inférieure à 40 % : la norme ne s’applique pas pleinement, le classement est plafonné à « information ».'}
+                  </p>
+                </div>
+              )}
+              <p className="pied">
+                Cause tirée de la forme de la montée, rapprochée d’une bibliothèque de signatures.
+                Indiquez la cause constatée à la clôture.
+              </p>
+            </Panneau>
+            <PanneauPreuves alerte={alerte} equipement={eq} />
+          </div>
         </div>
 
-        <div>
-          <Panneau titre="Actions">
-            <div className="boutons-colonne">
-              {alerte.etat === 'ouverte' && peut(D.session, 'prendre_en_charge') && (
-                <Button variant="primary" size="lg"
-                  onClick={() => D.action(alerte.equipement, 'acquitter',
-                    { par: D.session.nom })}>
-                  Prendre en charge
-                </Button>
-              )}
-              {alerte.etat !== 'cloturee' && peut(D.session, 'assigner') && (
-                <Button variant="secondary"
-                  onClick={() => D.action(alerte.equipement, 'assigner',
-                    { par: D.session.nom, a_qui: 'technicien' })}>
-                  Assigner à un technicien
-                </Button>
-              )}
-              {alerte.etat !== 'cloturee' && peut(D.session, 'cloturer') && (
-                <Button variant="secondary" onClick={() => setDialogue(true)}>Clôturer</Button>
-              )}
-              {D.mode === 'serveur' && (
-                <Button variant="quiet" onClick={() => aller('discussion', `alerte:${alerte.id}`)}>
-                  Discuter de cette alerte avec l’IA
-                </Button>
-              )}
-              {peut(D.session, 'boite_noire') && D.mode === 'serveur' && (
-                <Button variant="quiet"
-                  onClick={() => aller('decisions', `eq:${alerte.equipement}@${alerte.debut}`)}>
-                  Pourquoi cette alerte ? (boîte noire)
-                </Button>
-              )}
-              {alerte.etat === 'cloturee' && (
-                <p className="note">Alerte clôturée : plus aucune action n’est possible.</p>
-              )}
-              {alerte.etat !== 'cloturee' && !peut(D.session, 'cloturer') && (
-                <p className="note">
-                  Clôture réservée au rôle {rolesAutorises('cloturer')} : c’est la personne
-                  intervenue qui dit si l’alerte était justifiée.
-                </p>
-              )}
-              <Button variant="quiet" onClick={() => aller('equipement', eq.id)}>
-                Voir l’équipement
-              </Button>
-            </div>
-          </Panneau>
-
-          {alerte.risque !== null && alerte.risque !== undefined && (
-            <Panneau titre="Prévision">
-              <div className="jauge-risque">
-                <div className="jauge-piste">
-                  <div className={`jauge-valeur jauge-${niveauDuRisque(alerte.risque)}`}
-                    style={{ width: `${alerte.risque}%` }} />
-                </div>
-                <strong className="jauge-chiffre">{alerte.risque} %</strong>
+        <aside className="st">
+          {aPrevision && (
+            <Panneau titre="Prévision" className="carte-fiche">
+              <div className="lg prevision-jauge">
+                <span className="jauge"><i className={`jauge-${niveauDuRisque(alerte.risque)}`}
+                  style={{ width: `${alerte.risque}%` }} /></span>
+                <b className="mono prevision-chiffre">{alerte.risque} %</b>
               </div>
-              <p className="precision">
-                {alerte.risqueRaison
-                  || `Probabilité d’atteindre ${alerte.risqueSeuil} °C dans les `
-                     + `${Math.round(alerte.risqueHorizon)} prochaines minutes.`}
+              <p>
+                {alerte.risqueMinutes != null
+                  ? `Au rythme actuel, le seuil de ${alerte.risqueSeuil} °C serait atteint dans ${Math.round(alerte.risqueMinutes)} minutes.`
+                  : alerte.risqueRaison
+                    || `Probabilité d’atteindre ${alerte.risqueSeuil} °C dans les ${Math.round(alerte.risqueHorizon)} prochaines minutes.`}
               </p>
-              {alerte.risqueMinutes != null && (
-                <p className="precision">
-                  Au rythme actuel, ce seuil serait atteint dans
-                  {' '}{Math.round(alerte.risqueMinutes)} minutes.
-                </p>
-              )}
             </Panneau>
           )}
-
+          {close && (
+            <Panneau titre="Compte rendu">
+              {alerte.compteRendu && <p>{alerte.compteRendu}</p>}
+              <dl className="dl">
+                <dt>Alerte justifiée</dt>
+                <dd>{alerte.justifiee === true ? 'Oui' : alerte.justifiee === false ? 'Non' : '—'}</dd>
+                <dt>Cause constatée</dt><dd>{alerte.causeConstatee || '—'}</dd>
+                <dt>Durée totale</dt><dd>{duree(alerte.debut, alerte.fin, D.maintenant)}</dd>
+                <dt>Clôturée par</dt><dd>{cloture?.par || '—'}</dd>
+              </dl>
+              <p className="pied">Cette réponse sera exploitée au prochain entraînement.</p>
+            </Panneau>
+          )}
           <PanneauIntervention alerte={alerte} surBons={setBons} />
-          <PanneauPreuves alerte={alerte} equipement={eq} />
-
           <Panneau titre="Historique de l’alerte">
-            <ol className="historique">
+            <ol className="hist">
               {(alerte.evenements || []).map((e, i) => (
                 <li key={i}>
-                  <span className="historique-heure">{heure(e.t)}</span>
+                  <span className="h">{heure(e.t)}</span>
                   <span>
                     {LIBELLES_EVENEMENT[e.type] || e.type}
                     {e.niveau && ` — ${LEVEL_LABEL[e.niveau]}`}
@@ -259,7 +239,23 @@ export default function FicheAlerte({ id, aller }) {
               ))}
             </ol>
           </Panneau>
-        </div>
+          <Panneau titre="Aller plus loin">
+            <div className="st8">
+              {D.mode === 'serveur' && (
+                <Button variant="secondary" onClick={() => aller('discussion', `alerte:${alerte.id}`)}>
+                  Discuter de cette alerte avec l’IA
+                </Button>
+              )}
+              {peut(D.session, 'boite_noire') && D.mode === 'serveur' && (
+                <Button variant="secondary"
+                  onClick={() => aller('decisions', `eq:${alerte.equipement}@${Math.round(alerte.debut)}`)}>
+                  Pourquoi cette alerte ?
+                </Button>
+              )}
+              <Button variant="quiet" onClick={() => aller('equipement', eq.id)}>Voir l’équipement</Button>
+            </div>
+          </Panneau>
+        </aside>
       </div>
 
       <DialogueCloture

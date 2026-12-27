@@ -34,6 +34,7 @@ REGLES = [
     # webhook des opérateurs : authentifié par un secret partagé, pas par un compte
     ("POST", r"/api/messages/entrant", PUBLIC, None),
     ("GET", r"/api/messages/whatsapp", PUBLIC, None),      # vérification par Meta
+    ("GET", r"/api/messages/envois", "administrer", None),  # journal des envois, numéros masqués
     ("POST", r"/api/messages/whatsapp", PUBLIC, None),     # signé par Meta (HMAC)
 
     ("POST", r"/api/alertes/[^/]+/acquitter", "prendre_en_charge", "acquitter"),

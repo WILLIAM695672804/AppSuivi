@@ -66,3 +66,18 @@ export function useSeries(liste, options) {
   }, [clef]);
   return charge.clef === clef ? charge.series : null;
 }
+
+/** Dernière température de chaque équipement, redemandée toutes les dix secondes. */
+export function useTemperatures() {
+  const D = useDonnees();
+  const [temperatures, setTemperatures] = useState({});
+  useEffect(() => {
+    if (!D.dernieres) return undefined;
+    let vivant = true;
+    const lire = () => D.dernieres().then((r) => vivant && setTemperatures(r || {})).catch(() => {});
+    lire();
+    const minuteur = setInterval(lire, PERIODE_RAFRAICHISSEMENT_MS);
+    return () => { vivant = false; clearInterval(minuteur); };
+  }, [D]);
+  return temperatures;
+}

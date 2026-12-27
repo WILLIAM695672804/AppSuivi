@@ -16,8 +16,9 @@ function quand(secondes) {
 }
 
 /** « eq:Z2-CHE-01@1767609170000 » : la décision la plus proche de cet instant. */
-function lireCible(cible) {
-  const resultat = /^eq:([^@]+)@(\d+)$/.exec(cible || '');
+export function lireCible(cible) {
+  // l'instant peut porter des décimales (millisecondes d'un horodatage flottant)
+  const resultat = /^eq:([^@]+)@(\d+(?:\.\d+)?)$/.exec(cible || '');
   return resultat ? { equipement: resultat[1], instant: Number(resultat[2]) / 1000 } : null;
 }
 
@@ -87,21 +88,24 @@ export default function BoiteNoire({ id, aller }) {
 
   return (
     <div className="ecran">
-      <h1>Boîte noire<span className="titre-compte">chaque décision de l’IA, et pourquoi</span></h1>
+      <div className="titre">
+        <h1>Boîte noire</h1>
+        <span className="sous">chaque décision de l’IA, et pourquoi</span>
+      </div>
       {erreur && <StatusBanner kind="technique" title="Lecture impossible">{erreur}</StatusBanner>}
 
-      <div className="filtres">
-        <span className="filtres-libelle">Équipement</span>
+      <section className="panneau"><div className="lg filtres-boite">
+        <span className="petit">Équipement</span>
         <Select value={equipement} onChange={(e) => { setEquipement(e.target.value); setChoisie(null); }}>
           <option value="">Tous</option>
           {D.equipements.map((e) => <option key={e.id} value={e.id}>{e.nom}</option>)}
         </Select>
-        <span className="filtres-libelle">Période</span>
+        <span className="petit filtre-suivant">Période</span>
         {PERIODES.map(([valeur, libelle]) => (
           <Chip key={valeur} label={libelle} selected={heures === valeur}
             onClick={() => { setHeures(valeur); setChoisie(null); }} />
         ))}
-      </div>
+      </div></section>
 
       <div className="deux-colonnes deux-colonnes-boite">
         <Panneau titre="Décisions" complement={liste ? `${liste.length}` : ''}>
@@ -112,9 +116,14 @@ export default function BoiteNoire({ id, aller }) {
           ) : (
             <DataTable rowKey="id" rows={liste} selectedKey={choisie}
               onRowOpen={(l) => setChoisie(l.id)} columns={[
-                { key: 'secondes', label: 'Quand', width: 150, render: (l) => quand(l.secondes) },
-                { key: 'nom', label: 'Équipement' },
-                { key: 'niveau', label: 'Nouveau niveau', width: 140,
+                { key: 'secondes', label: 'Quand', width: 110, render: (l) => {
+                  const [jour, ...h] = quand(l.secondes).split(' ');
+                  return <div className="deux"><b className="sans-coupure">{h.join(' ')}</b><span>{jour}</span></div>;
+                } },
+                { key: 'nom', label: 'Équipement', render: (l) => (
+                  <div className="deux"><b>{l.nom}</b><span>{l.equipement}</span></div>
+                ) },
+                { key: 'niveau', label: 'Niveau', width: 150,
                   render: (l) => <LevelBadge level={l.niveau} size="sm" /> },
               ]} />
           )}

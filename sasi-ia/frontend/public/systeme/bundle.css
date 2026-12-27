@@ -27,13 +27,13 @@
 .sasi-btn-lg { height: var(--control-lg); padding: 0 var(--space-5); font-size: 16px; }
 .sasi-btn-primary { background: var(--accent); color: var(--on-accent); }
 .sasi-btn-primary:hover { background: var(--accent-hover); }
-.sasi-btn-secondary { background: var(--surface-200); color: var(--ink); border-color: var(--border-strong); }
-.sasi-btn-secondary:hover { background: var(--surface-300); }
+.sasi-btn-secondary { background: var(--controle); color: var(--ink); border-color: var(--border-strong); }
+.sasi-btn-secondary:hover { background: var(--accent-soft); }
 .sasi-btn-quiet { background: transparent; color: var(--ink); }
 .sasi-btn-quiet:hover { background: var(--accent-soft); }
 .sasi-btn-quiet { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.sasi-btn-destructive { background: var(--surface-200); color: var(--ink); border: 2px solid var(--ink); padding: 0 calc(var(--space-4) - 1px); }
-.sasi-btn-destructive:hover { background: var(--surface-300); }
+.sasi-btn-destructive { background: var(--controle); color: var(--ink); border: 2px solid var(--ink); padding: 0 calc(var(--space-4) - 1px); }
+.sasi-btn-destructive:hover { background: var(--accent-soft); }
 .sasi-btn:disabled { background: var(--surface-300); color: var(--ink-subtle); border-color: var(--border); cursor: not-allowed; }
 
 /* LevelBadge */
@@ -74,7 +74,7 @@
 .sasi-alert-overdue { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink); }
 .sasi-alert-actions { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); }
 .sasi-tech-tag { display: inline-flex; align-items: center; gap: var(--space-2); height: 28px; color: var(--technique-texte); font: 600 14px/20px var(--font-sans); }
-.sasi-state { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface-200); color: var(--ink); font: 500 14px/20px var(--font-sans); }
+.sasi-state { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--controle); color: var(--ink); font: 500 14px/20px var(--font-sans); }
 .sasi-state-ouverte { border-color: var(--ink); font-weight: 700; }
 .sasi-state-assignee { background: var(--surface-300); }
 .sasi-state-cloturee { color: var(--ink-muted); border-style: dashed; }
@@ -104,7 +104,7 @@
 .sasi-table tr.is-clickable { cursor: pointer; }
 .sasi-table tr.is-technical td { background: var(--technique-fond); }
 .sasi-table tr.is-technical td:first-child { box-shadow: inset 0 0 0 0 transparent; }
-.sasi-table tbody tr:hover, .sasi-table tr.is-selected { background: var(--surface-300); }
+.sasi-table tbody tr:hover, .sasi-table tr.is-selected { background: var(--accent-soft); }
 .sasi-table tbody tr:hover td:first-child, .sasi-table tr.is-selected td:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); }
 .sasi-table tbody tr:hover td:last-child, .sasi-table tr.is-selected td:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .sasi-th-btn { appearance: none; background: none; border: 0; padding: 0; margin: 0; display: inline-flex; align-items: center; gap: var(--space-1); font: inherit; color: inherit; cursor: pointer; border-radius: var(--radius-sm); }
@@ -134,10 +134,10 @@
 .sasi-gap-dot { fill: var(--ink-subtle); }
 .sasi-threshold { stroke: var(--lv-text); stroke-width: 1.5; stroke-dasharray: 8 4; }
 .sasi-threshold-label { fill: var(--lv-text); font-size: 14px; font-weight: 600; }
-.sasi-period-fill { fill: var(--lv-bg); opacity: .8; }
+.sasi-period-fill { fill: var(--lv-solid); opacity: .16; }
 .sasi-period-bar { fill: var(--lv-solid); stroke: var(--lv-text); stroke-width: 1; }
 .sasi-period.is-clickable { cursor: pointer; }
-.sasi-deviation { fill: var(--niveau-inspection-fond); stroke: none; opacity: .9; }
+.sasi-deviation { fill: var(--niveau-inspection-solide); stroke: none; opacity: .22; }
 .sasi-expected { fill: none; stroke: var(--courbe-attendue); stroke-width: 2; stroke-linecap: round; }
 .sasi-line { fill: none; stroke: var(--c); stroke-linejoin: round; }
 .sasi-series.is-dim { opacity: .7; }
@@ -146,8 +146,8 @@
 .sasi-endlabel { cursor: pointer; }
 .sasi-endlabel.is-selected .sasi-endtext { fill: var(--ink); }
 .sasi-cursor { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 3 3; }
-.sasi-hovermark { fill: var(--surface-200); stroke: var(--c); stroke-width: 2.5; }
-.sasi-tt { fill: var(--surface-200); stroke: var(--border-strong); stroke-width: 1; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .14)); }
+.sasi-hovermark { fill: var(--controle); stroke: var(--c); stroke-width: 2.5; }
+.sasi-tt { fill: var(--surface-200); stroke: var(--border-strong); stroke-width: 1; }
 .sasi-tt-time { fill: var(--ink-muted); font-size: 14px; }
 .sasi-tt-label { fill: var(--ink); font-size: 14px; }
 .sasi-tt-val { fill: var(--ink); font-size: 14px; font-weight: 600; }
@@ -177,7 +177,7 @@
 .sasi-req { font-weight: 400; color: var(--ink-muted); }
 .sasi-field-hint { margin: 0; color: var(--ink-muted); font-size: 14px; line-height: 20px; }
 .sasi-field-error { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--erreur-texte); font: 600 14px/20px var(--font-sans); }
-.sasi-input { width: 100%; height: var(--control-md); padding: 0 var(--space-3); background: var(--surface-200); color: var(--ink); border: 1px solid var(--border-strong); border-radius: var(--radius-md); font: 400 15px/22px var(--font-sans); }
+.sasi-input { width: 100%; height: var(--control-md); padding: 0 var(--space-3); background: var(--controle); color: var(--ink); border: 1px solid var(--border-strong); border-radius: var(--radius-md); font: 400 15px/22px var(--font-sans); }
 .sasi-textarea { height: auto; padding: var(--space-2) var(--space-3); resize: vertical; }
 .sasi-input::placeholder { color: var(--ink-subtle); opacity: 1; }
 .sasi-input:disabled { background: var(--surface-300); color: var(--ink-subtle); border-color: var(--border); }
@@ -187,7 +187,7 @@
 .sasi-select-caret { position: absolute; right: var(--space-3); top: 50%; margin-top: -9px; pointer-events: none; color: var(--ink-muted); }
 .sasi-check { position: relative; display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--control-sm); cursor: pointer; }
 .sasi-check input { position: absolute; opacity: 0; width: 20px; height: 20px; margin: 0; }
-.sasi-check-box { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; border: 2px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-200); color: transparent; }
+.sasi-check-box { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; border: 2px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--controle); color: transparent; }
 .sasi-check input:checked + .sasi-check-box { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .sasi-check input:focus-visible + .sasi-check-box { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 
@@ -200,8 +200,8 @@
 .sasi-empty-action { margin-top: var(--space-3); }
 
 /* Chip : filtre en pastille */
-.sasi-chip { appearance: none; display: inline-flex; align-items: center; gap: var(--space-2); height: var(--control-md); padding: 0 var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface-200); color: var(--ink); font: 500 15px/22px var(--font-sans); cursor: pointer; white-space: nowrap; }
-.sasi-chip:hover { background: var(--surface-300); }
+.sasi-chip { appearance: none; display: inline-flex; align-items: center; gap: var(--space-2); height: var(--control-md); padding: 0 var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--controle); color: var(--ink); font: 500 15px/22px var(--font-sans); cursor: pointer; white-space: nowrap; }
+.sasi-chip:hover { background: var(--accent-soft); }
 .sasi-chip.is-selected { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .sasi-chip.is-selected:hover { background: var(--accent-hover); }
 .sasi-chip:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
@@ -222,6 +222,14 @@
 .sasi-stat.is-level.sasi-stat-inspection { background: var(--lv-bg); border: 1px solid var(--lv-text); }
 .sasi-stat.is-level.sasi-stat-surveillance { border: 1px solid var(--lv-text); }
 .sasi-stat.is-level.sasi-stat-urgence { background: var(--lv-bg); border: 2px solid var(--lv-text); }
+
+/* En clair, une carte de niveau garde le gris des cartes ; sa bordure porte le niveau */
+:where(:root:not([data-theme="dark"])) .sasi-alert:not([data-theme="dark"] *):not(.sasi-alert-closed), .sasi-stat.is-level.sasi-stat-inspection:not([data-theme="dark"] *), .sasi-stat.is-level.sasi-stat-urgence:not([data-theme="dark"] *) { background: var(--surface-200); }
+
+/* Fond blanc : ce qui se distinguait par un gris se distingue par un filet */
+.sasi-dialog, .sasi-dialog-warn, .sasi-empty-icon, .sasi-stat-delta { border: 1px solid var(--border-strong); }
+.sasi-btn:disabled { background: var(--accent-soft); }
+.sasi-input:disabled { background: var(--accent-soft); }
 
 @media print {
   .sasi-alert, .sasi-table-wrap, .sasi-chart, .sasi-stat { box-shadow: none; }

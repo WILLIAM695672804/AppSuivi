@@ -1474,6 +1474,45 @@ def sante_du_systeme():
     }
 
 
+@app.get("/api/exploitation/sante")
+def sante_exploitation():
+    """La surveillance est-elle elle-même surveillée ? Vue des équipes, sans détail de sécurité."""
+    from ia import modeles_en_service
+    try:
+        modele = modeles_en_service.lire_versions(SITE).get("en_service")
+    except Exception:
+        modele = None
+    maintenant = time.time()
+    dernieres = {e: (s[-1].get("secondes") or 0) for e, s in REGISTRE.series.items() if s}
+    recents = [e for e, t in dernieres.items() if maintenant - t < 120]
+    return {
+        "site": SITE.identifiant, "maintenant": maintenant,
+        "demarre_le": DEMARRE_LE,
+        "serveur_de_messages": bool(REGISTRE.connecte),
+        "base_de_donnees": bool(ADRESSE_BASE),
+        "derniere_mesure": max(dernieres.values(), default=None) or None,
+        "equipements_total": len(SITE.liste()),
+        "equipements_suivis": len(dernieres),
+        "equipements_recents": len(recents),
+        "modele_en_service": modele,
+        "sfpp_actif": bool(REGISTRE.risques),
+        "messages": os.environ.get("SASI_SMS_FOURNISSEUR", "journal"),
+        "whatsapp": bool(os.environ.get("SASI_WHATSAPP_JETON")),
+        "alertes_techniques": REGISTRE.techniques[:10],
+        "cameras": lire_cameras(),
+    }
+
+
+@app.get("/api/messages/envois")
+def lire_envois(limite: int = 300):
+    """Journal des envois SMS et WhatsApp : numéros masqués, jamais de texte complet de jeton."""
+    from alertes.expedition import lire_envois as _lire
+    envois = _lire(min(max(limite, 1), 1000))
+    return {"envois": envois,
+            "fournisseur": os.environ.get("SASI_SMS_FOURNISSEUR", "journal"),
+            "whatsapp": bool(os.environ.get("SASI_WHATSAPP_JETON"))}
+
+
 @app.post("/api/systeme/revue")
 def noter_revue(demande: DemandeRevue, requete: Request):
     """Le super-administrateur atteste avoir revu les comptes et leurs droits."""
@@ -1581,8 +1620,19 @@ def lire_equipements():
              "zone": SITE.zone(identifiant),
              "famille": SITE.famille(identifiant),
              "criticite": SITE.criticite(identifiant),
-             "niveau": REGISTRE.niveaux.get(identifiant, "normal")}
+             "niveau": REGISTRE.niveaux.get(identifiant, "normal"),
+             **derniere_mesure(identifiant)}
             for identifiant in SITE.liste()]
+
+
+def derniere_mesure(identifiant):
+    """Dernière température jugée par l'IA, pour le plan du site (vide sans mesure)."""
+    points = REGISTRE.series.get(identifiant)
+    if not points:
+        return {"t_mesuree": None, "t_attendue": None, "mesure_le": None}
+    dernier = points[-1]
+    return {"t_mesuree": dernier.get("t_max"), "t_attendue": dernier.get("t_attendue"),
+            "mesure_le": dernier.get("secondes")}
 
 
 @app.get("/api/equipements/{identifiant}/mesures")

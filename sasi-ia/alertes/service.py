@@ -76,6 +76,11 @@ class ServiceAlertes:
                     fichier.write(ligne + "\n")
             except OSError:
                 pass
+            from alertes.expedition import consigner_envoi, motif_du_texte
+            alerte = details.get("alerte") or {}
+            consigner_envoi({"alerte": alerte.get("id"), "motif": motif_du_texte(texte),
+                             "destinataire": destinataire, "niveau": details.get("niveau"),
+                             "canal": None, "resultat": f"retenu (essai {self.essai['scenario']})"})
             return True
         self.essai = None
         return self._expedier(destinataire, texte, **details)

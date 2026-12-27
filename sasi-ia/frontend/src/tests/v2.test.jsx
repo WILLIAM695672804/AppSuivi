@@ -29,8 +29,11 @@ describe('registre des bons d’intervention (A-05)', () => {
     const bon = await donnees.creerIntervention(alerte.equipement, { consigne: 'Contrôler' }, alerte);
     const aller = vi.fn();
     render(<Rendu donnees={donnees}><Interventions aller={aller} /></Rendu>);
-    const ligne = (await screen.findByText(bon.id)).closest('tr');
-    fireEvent.click(within(ligne).getByText('Terminer'));
+    const ligneDuBon = () => within(screen.getByRole('table')).getByText(bon.id).closest('tr');
+    await screen.findByRole('table');
+    fireEvent.click(within(ligneDuBon()).getByText('Commencer'));
+    await waitFor(() => expect(within(ligneDuBon()).getByText('Terminer')).toBeInTheDocument());
+    fireEvent.click(within(ligneDuBon()).getByText('Terminer'));
     const dialogue = screen.getByRole('dialog');
     const terminer = within(dialogue).getByText('Terminer');
     expect(terminer).toBeDisabled();
@@ -38,9 +41,9 @@ describe('registre des bons d’intervention (A-05)', () => {
       { target: { value: 'Roulement remplacé' } });
     fireEvent.click(terminer);
     await waitFor(() => expect(screen.queryByText(bon.id)).toBeNull());
-    fireEvent.change(screen.getByLabelText('Afficher'), { target: { value: 'termine' } });
-    expect(screen.getByText('Roulement remplacé')).toBeInTheDocument();
-    fireEvent.click(screen.getByText(bon.id));
+    fireEvent.click(screen.getByText('Terminés'));
+    expect(screen.getAllByText('Roulement remplacé').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByText(`Voir l’alerte ${alerte.id}`));
     expect(aller).toHaveBeenCalledWith('alerte', alerte.id);
   });
 
@@ -111,8 +114,9 @@ describe('administration : signatures et alertes techniques (I-02, I-04)', () =>
         message: 'Aucune mesure de CAM-Z2 depuis 12 min.' },
     ]);
     render(<Rendu donnees={donnees}><AlertesTechniques /></Rendu>);
-    expect(await screen.findByText('Dérive du modèle')).toBeInTheDocument();
-    expect(screen.getByText('Caméra muette')).toBeInTheDocument();
+    const tableau = await screen.findByRole('table');
+    expect(within(tableau).getByText('Dérive du modèle')).toBeInTheDocument();
+    expect(within(tableau).getByText('Caméra muette')).toBeInTheDocument();
     expect(screen.getByText(/dont 1 dérive du modèle/)).toBeInTheDocument();
   });
 });
@@ -125,6 +129,7 @@ describe('phrase de passe personnelle (NIST SP 800-63B-4)', () => {
     render(<Rendu donnees={donnees}><BarreHaute nomSite="Brasserie" mode="serveur" liaison
       session={donnees.session} theme="light" basculerTheme={vi.fn()}
       seDeconnecter={seDeconnecter} /></Rendu>);
+    fireEvent.click(screen.getByRole('button', { name: /Mon compte/ }));
     fireEvent.click(screen.getByText('Ma phrase de passe'));
     const dialogue = screen.getByRole('dialog');
     const [ancienne, nouvelle, confirmation] = dialogue.querySelectorAll('input');
@@ -147,6 +152,8 @@ describe('phrase de passe personnelle (NIST SP 800-63B-4)', () => {
     render(<Rendu donnees={donnees}><BarreHaute nomSite="Brasserie" mode="exemple"
       session={donnees.session} theme="light" basculerTheme={vi.fn()}
       seDeconnecter={vi.fn()} /></Rendu>);
+    fireEvent.click(screen.getByRole('button', { name: /Mon compte/ }));
+    expect(screen.getByText('Se déconnecter')).toBeInTheDocument();
     expect(screen.queryByText('Ma phrase de passe')).toBeNull();
   });
 });

@@ -78,6 +78,9 @@ def test_service_bout_en_bout_jusqu_a_l_alerte():
     niveaux = [m for s, m in publies if s.endswith("/interne/niveaux")]
     assert len(risques) > 400, "une prédiction par minute close"
     assert {"p5", "p15", "p30", "classe", "scenario", "confiance", "action"} <= set(risques[-1])
+    # les grandeurs de la minute accompagnent la prédiction (écran « Mesures du pilote »)
+    assert {"temperature_palier", "vib_bande_3"} <= set(risques[-1]["grandeurs"])
+    assert all(isinstance(v, (int, float)) for v in risques[-1]["grandeurs"].values())
     assert niveaux, "le risque monte avant l'inflammation et devient une alerte SASI"
     alerte = niveaux[-1]
     assert alerte["source"] == "sfpp" and alerte["niveau"] in ("inspection", "urgence")
@@ -239,6 +242,26 @@ def test_probabilite_et_seuil_lisibles():
     motif = _motif_du_niveau("inspection", {"p5": 0.001, "p15": 0.008, "p30": 0.01}, seuils)
     assert "15 min" in motif and "30 min" not in motif
 
+
+
+def test_risque_sans_valeur_non_finie():
+    """Un NaN du moteur rendait /api/sfpp/risque en erreur 500 (JSON non conforme)."""
+    import math
+    import numpy as np
+    from api.registre import Registre
+    from sfpp.service import valeurs_finies
+    propre = valeurs_finies({"p5": float("nan"), "contributions": [1.0, float("inf")],
+                             "confiance": np.float64("nan"), "classe": "C2"})
+    assert propre == {"p5": None, "contributions": [1.0, None], "confiance": None, "classe": "C2"}
+    json.dumps(propre, allow_nan=False)
+    registre = Registre(SITE)
+    equipement = SITE.liste()[0]
+    registre.appliquer(f"sasi/{SITE.identifiant}/{equipement}/risque",
+                      '{"equipement": "%s", "p5": NaN, "seuils": [Infinity, 0.5]}' % equipement)
+    fiche = registre.risques[equipement]
+    assert fiche["p5"] is None and fiche["seuils"] == [None, 0.5]
+    assert not any(isinstance(v, float) and not math.isfinite(v) for v in fiche["seuils"] if v)
+    json.dumps(registre.risques, allow_nan=False)
 
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

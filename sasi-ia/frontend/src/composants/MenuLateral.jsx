@@ -6,6 +6,9 @@ import { peut } from '../services/session.js';
 const ICONES = {
   tableau: 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z',
   suivi: 'M4 19V5M4 19h16M7.5 15l3.5-4.5 3 3L19 7.5',
+  images: 'M4 7.5h3l2-2.5h6l2 2.5h3V19H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z',
+  mesures: 'M3 12h4l3-7 4 14 3-7h4',
+  sante: 'M12 20s-7-4.4-7-9.5A4 4 0 0112 8a4 4 0 017 2.5C19 15.6 12 20 12 20z',
   risque: 'M12 3c1 3.5 5 5.5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 .3 1.4 1 2 2 2-.5-3 0-5 1-8z',
   alertes: 'M6 16v-5a6 6 0 0112 0v5l1.5 2h-15zM10 20.5h4',
   equipements: 'M8 4h8v3H8zM6 7h12v13H6zM10 12h4M10 16h4',
@@ -23,11 +26,13 @@ const ICONES = {
 // [groupe, [[écran, libellé, droit exigé ou null]]]
 export const GROUPES = [
   ['Surveiller', [['tableau', 'Tableau de bord', null], ['suivi', 'Suivi des températures', null],
-    ['risque', 'Risque incendie', null]]],
+    ['images', 'Images thermiques', null], ['risque', 'Risque incendie', null],
+    ['mesures', 'Mesures du pilote', null]]],
   ['Agir', [['alertes', 'Alertes', null], ['equipements', 'Équipements', null],
     ['interventions', 'Interventions', null], ['permis', 'Permis de feu', null],
     ['discussion', 'Discussion avec l’IA', null], ['assistant', 'Recherche documentaire', null]]],
-  ['Piloter', [['rapports', 'Rapports', 'rapports'], ['decisions', 'Boîte noire', 'boite_noire'],
+  ['Piloter', [['rapports', 'Rapports', 'rapports'], ['sante', 'Santé du système', null],
+    ['decisions', 'Boîte noire', 'boite_noire'],
     ['banc', 'Banc d’essai', 'banc_essai'],
     ['administration', 'Administration', 'administrer']]],
 ];

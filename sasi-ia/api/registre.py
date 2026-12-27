@@ -11,6 +11,7 @@ Ce fichier ne dépend ni de FastAPI, ni de paho, ni de la base : il peut donc
 import base64
 import binascii
 import json
+import math
 import time
 from collections import defaultdict, deque
 
@@ -39,6 +40,17 @@ def reduire(points, maximum):
         return reduits
     return list(points)
 
+
+
+def _valeurs_finies(objet):
+    """NaN et infinis deviennent None : la réponse JSON de l'API resterait sinon invalide."""
+    if isinstance(objet, float):
+        return objet if math.isfinite(objet) else None
+    if isinstance(objet, dict):
+        return {cle: _valeurs_finies(valeur) for cle, valeur in objet.items()}
+    if isinstance(objet, list):
+        return [_valeurs_finies(valeur) for valeur in objet]
+    return objet
 
 class Registre:
     """État courant du site, alimenté par les messages reçus."""
@@ -85,6 +97,7 @@ class Registre:
             return self._ranger_image(sujet, fiche)
 
         if sujet.endswith("/risque"):
+            fiche = _valeurs_finies(fiche)
             equipement = fiche.get("equipement")
             if equipement in self.site.equipements:
                 self.risques[equipement] = fiche

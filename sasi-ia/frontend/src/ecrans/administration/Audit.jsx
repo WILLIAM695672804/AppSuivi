@@ -43,17 +43,22 @@ export default function Audit() {
 
   return (
     <div className="onglet-contenu">
-      <Panneau titre="Intégrité du journal">
-        <p className="note">
-          La vérification recalcule l’empreinte de chaque entrée : une ligne modifiée,
-          supprimée ou déplacée est signalée avec son numéro.
-        </p>
-        <Button variant="secondary" size="sm" onClick={verifier}>Vérifier le journal</Button>
+      <section className="panneau grand st">
+        <div className="lg">
+          <div className="audit-tete">
+            <h2 className="titre-fort">{!bilan ? 'Intégrité du journal' : bilan.intact ? 'Journal intact' : 'Journal altéré'}</h2>
+            <p className="sous">
+              {bilan?.intact ? `${bilan.entrees} entrées vérifiées : aucune ligne modifiée, supprimée ou déplacée.`
+                : 'La vérification recalcule l’empreinte de chaque entrée : une ligne modifiée, supprimée ou déplacée est signalée avec son numéro.'}
+            </p>
+          </div>
+          <Button variant="primary" onClick={verifier}>Vérifier le journal</Button>
+        </div>
         {erreur && <p className="note" role="alert">{erreur}</p>}
         {bilan && (bilan.intact ? (
-          <div role="status">
-            <p><strong>Journal intact</strong> : {bilan.entrees} entrées vérifiées.</p>
-            <p className="note">Sceau à recopier hors du serveur (carnet, courriel) :</p>
+          <div className="action" role="status">
+            <h3>Sceau à recopier hors du serveur</h3>
+            <p className="petit">Carnet, courriel : il prouve plus tard que rien n’a été réécrit.</p>
             <Sceau sceau={bilan.sceau} />
           </div>
         ) : (
@@ -62,9 +67,9 @@ export default function Audit() {
             {' '}{bilan.rupture?.motif}.
           </p>
         ))}
-      </Panneau>
+      </section>
 
-      <Panneau titre="Dernières actions" complement={entrees ? `${entrees.length} entrées` : ''}>
+      <Panneau titre="Dernières actions" complement={entrees ? `${entrees.length} entrées · chaque entrée scelle la précédente` : ''}>
         {!entrees || entrees.length === 0 ? (
           <EmptyState title="Aucune entrée" tone="neutral">
             Les actions des comptes apparaîtront ici.

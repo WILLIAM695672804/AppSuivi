@@ -31,9 +31,12 @@ export default function DialogueCloture({
   const equipement = alerte ? D.parId?.[alerte.equipement] : null;
   const possibles = (() => {
     if (!bibliotheque) return [];
-    const types = (equipement && bibliotheque.par_famille?.[equipement.famille])
-      || Object.keys(bibliotheque.signatures || {});
-    return types.concat(bibliotheque.froid || [])
+    // Le serveur décrit les familles par { cause: [probabilité, intensité] } :
+    // seules les clés comptent ici (une liste reste acceptée).
+    const cles = (x) => (Array.isArray(x) ? x : Object.keys(x || {}));
+    const famille = equipement && bibliotheque.par_famille?.[equipement.famille];
+    const types = famille ? cles(famille) : Object.keys(bibliotheque.signatures || {});
+    return types.concat(cles(bibliotheque.froid))
       .filter((t, i, liste) => liste.indexOf(t) === i && bibliotheque.signatures[t])
       .map((t) => [t, bibliotheque.signatures[t].libelle.split(' :')[0]]);
   })();

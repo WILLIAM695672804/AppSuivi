@@ -45,18 +45,20 @@ describe('liste des alertes', () => {
   it('affiche les alertes en cours', async () => {
     await afficher(ListeAlertes);
     expect(screen.getByText('A-1033')).toBeInTheDocument();
-    expect(screen.getByText('Z6-RES-01')).toBeInTheDocument();
+    expect(screen.getByText(/^Z6-RES-01 · Zone 6$/)).toBeInTheDocument();
   });
 
   it('propose la prise en charge au technicien', async () => {
     await afficher(ListeAlertes, { role: 'technicien' });
+    fireEvent.click(screen.getByText('A-1033'));
     expect(screen.getAllByText('Prendre en charge').length).toBeGreaterThan(0);
     expect(screen.queryByText('Assigner')).toBeNull();
   });
 
   it('propose l’assignation au responsable sécurité', async () => {
     const { action } = await afficher(ListeAlertes, { role: 'securite' });
-    fireEvent.click(screen.getAllByText('Assigner')[0]);
+    fireEvent.click(screen.getByText('A-1033'));
+    fireEvent.click(screen.getByText('Assigner à un technicien'));
     expect(action).toHaveBeenCalled();
     expect(action.mock.calls[0][1]).toBe('assigner');
   });
@@ -69,10 +71,10 @@ describe('liste des alertes', () => {
 
   it('filtre par niveau', async () => {
     await afficher(ListeAlertes);
-    fireEvent.click(screen.getByText('Urgence'));
+    fireEvent.click(screen.getByRole('button', { name: 'Urgence' }));
     const tableau = screen.getByRole('table');
-    expect(within(tableau).getByText('Z6-RES-01')).toBeInTheDocument();
-    expect(within(tableau).queryByText('Z1-ELV-01')).toBeNull();
+    expect(within(tableau).getByText(/^Z6-RES-01 ·/)).toBeInTheDocument();
+    expect(within(tableau).queryByText(/^Z1-ELV-01 ·/)).toBeNull();
   });
 });
 

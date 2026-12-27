@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import Panneau from '../../composants/Panneau.jsx';
 import { useDonnees } from '../../services/donnees.jsx';
 import { date, heure } from '../../services/format.js';
-import { DataTable, EmptyState } from '../../systeme.js';
+import { Chip, DataTable, EmptyState } from '../../systeme.js';
 
 const NATURES = {
   camera_muette: 'Caméra muette',
@@ -27,6 +27,7 @@ export function instantTechnique(a) {
 export default function AlertesTechniques() {
   const D = useDonnees();
   const [liste, setListe] = useState(null);
+  const [nature, setNature] = useState(null);
 
   useEffect(() => {
     D.alertesTechniques?.().then((l) => setListe(l || [])).catch(() => setListe([]));
@@ -35,18 +36,30 @@ export default function AlertesTechniques() {
   if (liste === null) return <p className="note">Chargement…</p>;
   const derives = liste.filter((a) => a.type === 'derive_modele').length;
 
+  const affichees = liste.filter((a) => !nature || a.type === nature);
   return (
+    <div className="st">
+    <div className="avert">
+      <b>Ce ne sont jamais des alertes incendie.</b> Elles signalent que la surveillance
+      elle-même demande une vérification.
+    </div>
     <Panneau titre="Alertes techniques"
       complement={`${liste.length} récentes, dont ${derives} `
         + `dérive${derives > 1 ? 's' : ''} du modèle`}>
-      {liste.length === 0 ? (
+      <div className="lg" role="group" aria-label="Nature de l’alerte technique">
+        <Chip label="Toutes" selected={!nature} onClick={() => setNature(null)} />
+        {Object.entries(NATURES).map(([clef, libelle]) => (
+          <Chip key={clef} label={libelle} selected={nature === clef} onClick={() => setNature(clef)} />
+        ))}
+      </div>
+      {affichees.length === 0 ? (
         <EmptyState title="Aucune alerte technique" tone="neutral">
           Caméras et modèles fonctionnent normalement.
         </EmptyState>
       ) : (
         <DataTable
           rowKey="rang"
-          rows={liste.map((a, rang) => ({ ...a, rang }))}
+          rows={affichees.map((a, rang) => ({ ...a, rang }))}
           columns={[
             { key: 'instant', label: 'Quand', width: 140, render: (a) => {
               const t = instantTechnique(a);
@@ -60,11 +73,12 @@ export default function AlertesTechniques() {
           ]}
         />
       )}
-      <p className="note">
-        Une dérive du modèle n’est jamais une alerte incendie : elle signale un écart
-        lent entre mesure et prédiction (encrassement, capteur déréglé, changement de
-        régime) à faire vérifier avant de réentraîner.
+      <p className="pied">
+        Une dérive du modèle signale un écart lent entre mesure et prédiction
+        (encrassement, capteur déréglé, changement de régime) : à vérifier sur place
+        avant tout réentraînement.
       </p>
     </Panneau>
+    </div>
   );
 }

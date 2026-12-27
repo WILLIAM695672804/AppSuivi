@@ -148,6 +148,13 @@ export const SourceExemple = {
       zones: D_EXEMPLE.zones, familles: D_EXEMPLE.familles };
   },
   async equipements() { return D_EXEMPLE.equipements; },
+  async dernieres() {
+    return Object.fromEntries(D_EXEMPLE.equipements.map((e) => {
+      const s = D_EXEMPLE.serie(e, { heures: 1 });
+      return [e.id, { t: e.tMesuree ?? s.mesure.at(-1)?.v ?? null,
+        attendu: e.tAttendue ?? s.attendu.at(-1)?.v ?? null }];
+    }));
+  },
   async alertes() {
     return { enCours: D_EXEMPLE.alertes, historique: D_EXEMPLE.historique,
       technique: D_EXEMPLE.alerteTechnique };
@@ -194,6 +201,9 @@ export const SourceExemple = {
   async changerPhrase() { throw new Error(SERVEUR_NECESSAIRE); },
   async sfppRisque() { return { actif: false, equipements: {}, classes: CLASSES_SFPP, horizons: [5, 15, 30] }; },
   async sfppHistorique() { return []; },
+  async santeExploitation() { return null; },
+  async envois() { return { envois: [], fournisseur: 'journal', whatsapp: false }; },
+  async retours() { return { total: 0, fausses_alertes: 0, manques: 0, confirmes: 0, derniers: [] }; },
   async sfppModele() { return { versions: [], en_service: null, rapport: null, gmao: 'journal' }; },
   async sfppEtiquettes() { return []; },
   async etiqueter() { throw new Error(SERVEUR_NECESSAIRE); },
@@ -334,6 +344,12 @@ export function SourceServeur(base = '') {
       });
     },
 
+    async dernieres() {
+      const liste = await lire('/api/equipements');
+      return Object.fromEntries(liste.map((e) => [e.id,
+        { t: e.t_mesuree ?? null, attendu: e.t_attendue ?? null, le: e.mesure_le ?? null }]));
+    },
+
     async alertes() {
       const [toutes, techniques] = await Promise.all([
         lire('/api/alertes'), lire('/api/alertes/techniques').catch(() => [])]);
@@ -438,6 +454,9 @@ export function SourceServeur(base = '') {
     },
     async alertesTechniques() { return lire('/api/alertes/techniques'); },
     async sfppRisque() { return lire('/api/sfpp/risque'); },
+    async santeExploitation() { return lire('/api/exploitation/sante'); },
+    async envois() { return lire('/api/messages/envois'); },
+    async retours() { return lire('/api/retours'); },
     async sfppHistorique(equipement, heures = 6) {
       return lire(`/api/sfpp/equipements/${encodeURIComponent(equipement)}/risque?heures=${heures}`);
     },
@@ -597,6 +616,10 @@ export async function chargerTout(source) {
     journalSuspensions: () => source.suspensions().then((r) => r?.journal || []),
     alertesTechniques: () => source.alertesTechniques(),
     sfppRisque: () => source.sfppRisque(),
+    santeExploitation: () => source.santeExploitation(),
+    dernieres: () => source.dernieres(),
+    envois: () => source.envois(),
+    retours: () => source.retours(),
     sfppHistorique: (equipement, heures) => source.sfppHistorique(equipement, heures),
     sfppModele: () => source.sfppModele(),
     sfppEtiquettes: (equipement) => source.sfppEtiquettes(equipement),

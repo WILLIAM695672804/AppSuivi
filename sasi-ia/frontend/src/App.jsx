@@ -19,6 +19,10 @@ import {
   ArriveeAlerte, ArriveeQuestion, ATraiter, useQuestions,
 } from './composants/Signalements.jsx';
 import FicheEquipement from './ecrans/FicheEquipement.jsx';
+import ImagesThermiques from './ecrans/ImagesThermiques.jsx';
+import MesuresPilote from './ecrans/MesuresPilote.jsx';
+import Perimetre from './ecrans/Perimetre.jsx';
+import SanteSysteme from './ecrans/SanteSysteme.jsx';
 import Interventions from './ecrans/Interventions.jsx';
 import ListeAlertes from './ecrans/ListeAlertes.jsx';
 import ListeEquipements from './ecrans/ListeEquipements.jsx';
@@ -62,6 +66,10 @@ const ECRANS = {
   equipements: ListeEquipements,
   equipement: FicheEquipement,
   risque: RisqueIncendie,
+  images: ImagesThermiques,
+  mesures: MesuresPilote,
+  sante: SanteSysteme,
+  perimetre: Perimetre,
   interventions: Interventions,
   assistant: Assistant,
   permis: PermisFeu,

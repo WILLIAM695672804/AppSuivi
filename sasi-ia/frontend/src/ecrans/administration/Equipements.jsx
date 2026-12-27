@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 
+import ActionAdmin from '../../composants/ActionAdmin.jsx';
 import ChampRecherche from '../../composants/ChampRecherche.jsx';
 import Panneau from '../../composants/Panneau.jsx';
 import { useDonnees } from '../../services/donnees.jsx';
 import {
-  Button, DataTable, Dialog, EmptyState, Field, LevelBadge, Select, TextInput,
+  Button, DataTable, EmptyState, Field, LevelBadge, Select, TextInput,
 } from '../../systeme.js';
 
 /** Administration des équipements : fiche, criticité, seuils, maintenance. */
@@ -43,76 +44,82 @@ export default function Equipements() {
 
   return (
     <div className="onglet-contenu">
-      <Panneau
-        titre="Équipements surveillés"
-        complement={`${lignes.length} sur ${D.equipements.length}`}
-        actions={<ChampRecherche valeur={recherche} surChangement={setRecherche} />}
-      >
-        <DataTable
-          rowKey="id"
-          rows={lignes}
-          columns={[
-            { key: 'niveau', label: 'Niveau', width: 130,
-              render: (e) => <LevelBadge level={e.niveau} size="sm" /> },
-            { key: 'id', label: 'Identifiant', width: 140 },
-            { key: 'nom', label: 'Équipement' },
-            { key: 'zone', label: 'Zone', width: 70, numeric: true, align: 'right' },
-            { key: 'famille', label: 'Famille', width: 180,
-              render: (e) => D.familles[e.famille] },
-            { key: 'criticite', label: 'Criticité', width: 90, numeric: true, align: 'right',
-              render: (e) => `${e.criticite}/3` },
-            { key: 'plage', label: 'Plage normale', width: 140, align: 'right',
-              render: (e) => `${e.plageBasse} à ${e.plageHaute} °C` },
-            { key: 'seuils', label: 'Seuils', width: 150, align: 'right',
-              render: (e) => `${e.seuilInspection} / ${e.seuilUrgence} °C` },
-            { key: 'actions', label: '', width: 120, render: (e) => (
-              <Button size="sm" variant="quiet"
-                onClick={(evenement) => { evenement.stopPropagation(); ouvrir(e); }}>
-                Modifier
-              </Button>
-            ) },
-          ]}
-          empty={<EmptyState title="Aucun équipement ne correspond" tone="neutral">
-            Essayez un autre mot, ou effacez la recherche.
-          </EmptyState>}
-        />
-      </Panneau>
+      <ActionAdmin>
+        <div className="recherche-admin"><ChampRecherche valeur={recherche} surChangement={setRecherche} /></div>
+      </ActionAdmin>
+      <div className="large adm-large">
+        <Panneau titre="Équipements surveillés" complement={`${lignes.length} sur ${D.equipements.length}`}>
+          <div className="defile">
+            <DataTable
+              rowKey="id"
+              rows={lignes}
+              selectedKey={modifie?.id}
+              onRowOpen={ouvrir}
+              columns={[
+                { key: 'niveau', label: 'Niveau', width: 120,
+                  render: (e) => <LevelBadge level={e.niveau} size="sm" /> },
+                { key: 'nom', label: 'Équipement', render: (e) => (
+                  <div className="deux"><b>{e.nom}</b><span>{e.id} · zone {e.zone} · {D.familles[e.famille]}</span></div>
+                ) },
+                { key: 'criticite', label: 'Criticité', width: 90, render: (e) => `${e.criticite} sur 3` },
+                { key: 'plage', label: 'Plage normale', width: 120, align: 'right',
+                  render: (e) => <span className="sans-coupure">{e.plageBasse} à {e.plageHaute} °C</span> },
+                { key: 'seuils', label: 'Seuils', width: 120, align: 'right',
+                  render: (e) => <span className="sans-coupure">{e.seuilInspection} / {e.seuilUrgence} °C</span> },
+                { key: 'actions', label: '', width: 100, render: (e) => (
+                  <Button size="sm" variant="quiet"
+                    onClick={(evenement) => { evenement.stopPropagation(); ouvrir(e); }}>
+                    Modifier
+                  </Button>
+                ) },
+              ]}
+              empty={<EmptyState title="Aucun équipement ne correspond" tone="neutral">
+                Essayez un autre mot, ou effacez la recherche.
+              </EmptyState>}
+            />
+          </div>
+        </Panneau>
 
-      <Dialog
-        open={Boolean(modifie)}
-        title={modifie ? `Modifier ${modifie.id}` : ''}
-        confirmLabel="Enregistrer"
-        cancelLabel="Annuler"
-        confirmDisabled={incoherent}
-        onCancel={() => setModifie(null)}
-        onConfirm={enregistrer}
-      >
-        <Field label="Criticité" hint="1 : faible · 2 : moyenne · 3 : élevée" required>
-          <Select value={brouillon.criticite}
-            onChange={(e) => setBrouillon({ ...brouillon, criticite: e.target.value })}>
-            <option value="1">1 sur 3</option>
-            <option value="2">2 sur 3</option>
-            <option value="3">3 sur 3</option>
-          </Select>
-        </Field>
-        <Field label="Seuil d’inspection (°C)" required>
-          <TextInput type="number" value={brouillon.seuilInspection}
-            onChange={(e) => setBrouillon({ ...brouillon, seuilInspection: e.target.value })} />
-        </Field>
-        <Field
-          label="Seuil d’urgence (°C)"
-          required
-          error={incoherent ? 'Le seuil d’urgence doit être supérieur au seuil d’inspection.'
-            : undefined}
-        >
-          <TextInput type="number" value={brouillon.seuilUrgence}
-            onChange={(e) => setBrouillon({ ...brouillon, seuilUrgence: e.target.value })} />
-        </Field>
-        <p className="note">
-          Ces seuils sont le filet de sécurité : ils s’appliquent même pendant la
-          période d’apprentissage.
-        </p>
-      </Dialog>
+        {modifie ? (
+          <aside className="panneau st" aria-label={`Modifier ${modifie.id}`}>
+            <div className="ph"><h2>Modifier {modifie.nom.charAt(0).toLowerCase() + modifie.nom.slice(1)}</h2></div>
+            <p className="petit mono">{modifie.id}</p>
+            <Field label="Criticité" hint="1 : faible · 2 : moyenne · 3 : élevée" required>
+              <Select value={brouillon.criticite}
+                onChange={(e) => setBrouillon({ ...brouillon, criticite: e.target.value })}>
+                <option value="1">1 sur 3</option>
+                <option value="2">2 sur 3</option>
+                <option value="3">3 sur 3</option>
+              </Select>
+            </Field>
+            <Field label="Seuil d’inspection (°C)" required>
+              <TextInput type="number" value={brouillon.seuilInspection}
+                onChange={(e) => setBrouillon({ ...brouillon, seuilInspection: e.target.value })} />
+            </Field>
+            <Field
+              label="Seuil d’urgence (°C)"
+              required
+              error={incoherent ? 'Le seuil d’urgence doit être supérieur au seuil d’inspection.'
+                : undefined}
+            >
+              <TextInput type="number" value={brouillon.seuilUrgence}
+                onChange={(e) => setBrouillon({ ...brouillon, seuilUrgence: e.target.value })} />
+            </Field>
+            <p className="pied">
+              Ces seuils sont le filet de sécurité : ils s’appliquent même pendant la
+              période d’apprentissage.
+            </p>
+            <div className="lg">
+              <Button variant="primary" disabled={incoherent} onClick={enregistrer}>Enregistrer</Button>
+              <Button variant="quiet" onClick={() => setModifie(null)}>Annuler</Button>
+            </div>
+          </aside>
+        ) : (
+          <aside className="panneau">
+            <p className="note">Choisissez un équipement pour modifier sa criticité et ses seuils fixes.</p>
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

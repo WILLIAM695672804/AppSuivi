@@ -3,7 +3,6 @@ import React, { useEffect, useState } from 'react';
 import { useDonnees } from '../services/donnees.jsx';
 import { peut } from '../services/session.js';
 import { Button } from '../systeme.js';
-import Panneau from './Panneau.jsx';
 
 const PERIODE_MS = 60000;
 
@@ -44,12 +43,15 @@ export default function QuestionsIA() {
   };
 
   return (
-    <Panneau titre="L’IA a une question"
-      complement={`${etat.posees_cette_semaine} sur ${etat.budget} cette semaine`}>
+    <>
       {etat.ouvertes.map((question) => (
-        <div className="question-ia" key={question.id}>
-          <p>{question.texte}</p>
-          <div className="cellule-actions">
+        <section className="question" key={question.id} aria-label="Question de l’IA">
+          <div className="lg">
+            <span className="etat">Question de l’IA</span>
+            <span className="petit">{etat.posees_cette_semaine} sur {etat.budget} cette semaine</span>
+          </div>
+          <p className="question-texte">{question.texte}</p>
+          <div className="lg">
             <Button size="sm" variant="secondary"
               onClick={() => repondre(question, 'normal')}>C’était normal</Button>
             <Button size="sm" variant="secondary"
@@ -57,9 +59,9 @@ export default function QuestionsIA() {
             <Button size="sm" variant="quiet"
               onClick={() => repondre(question, 'inconnu')}>Je ne sais pas</Button>
           </div>
-        </div>
+        </section>
       ))}
       {message && <p className="note" role="status">{message}</p>}
-    </Panneau>
+    </>
   );
 }

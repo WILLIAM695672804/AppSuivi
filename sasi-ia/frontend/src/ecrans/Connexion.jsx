@@ -18,17 +18,36 @@ export default function Connexion({
     : <ConnexionDemonstration surConnexion={surConnexion} />;
 }
 
+const FLAMME = 'M12 3c1 3.5 5 5.5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 .3 1.4 1 2 2 2-.5-3 0-5 1-8z';
+
 function Cadre({ children, surValidation }) {
   return (
     <div className="connexion">
-      <form className="panneau connexion-panneau" onSubmit={surValidation}>
-        <div className="menu-titre">
-          <span className="menu-marque" aria-hidden="true">◈</span>
-          <span>SASI</span>
+      <div className="connexion-gauche">
+        <form className="panneau grand connexion-panneau" onSubmit={surValidation}>
+          <div className="connexion-marque">
+            <span className="connexion-logo" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={FLAMME} /></svg>
+            </span>
+            <span>SASI</span>
+          </div>
+          <h1>Surveillance thermique</h1>
+          {children}
+          <p className="pied">
+            Chaque action est enregistrée au nom du compte connecté, dans un journal inaltérable.
+          </p>
+        </form>
+      </div>
+      <aside className="connexion-accroche" aria-label="Présentation de SASI">
+        <p className="connexion-slogan">Anticiper le feu plutôt que le constater.</p>
+        <div className="st">
+          <p>Chaque équipement est comparé à sa température attendue, selon sa charge et son environnement.</p>
+          <p>Chaque alerte dit pourquoi elle existe et quoi vérifier.</p>
+          <p>Le système observe et prévient. Il ne commande aucune machine et ne remplace aucun
+            dispositif réglementaire.</p>
         </div>
-        <h1>Surveillance thermique</h1>
-        {children}
-      </form>
+      </aside>
     </div>
   );
 }
@@ -68,9 +87,6 @@ function ConnexionServeur({ surConnexion, surCode, information }) {
 
   return (
     <Cadre surValidation={valider}>
-      <p className="note">
-        Chaque action est enregistrée au nom du compte connecté, dans un journal inaltérable.
-      </p>
       {information?.premier_compte_a_creer && (
         <p className="note" role="status">{information.detail}</p>
       )}

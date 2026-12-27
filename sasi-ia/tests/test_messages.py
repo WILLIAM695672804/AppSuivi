@@ -21,6 +21,7 @@ os.environ.update({"SASI_COOKIE_SECURE": "0", "SASI_COMPTES": TEMPORAIRE,
                    "SASI_RETOURS": str(Path(TEMPORAIRE) / "retours"),
                    "SASI_PREUVES": str(Path(TEMPORAIRE) / "preuves"),
                    "SASI_JOURNAL_MESSAGES": str(Path(TEMPORAIRE) / "messages.log"),
+                   "SASI_JOURNAL_ENVOIS": str(Path(TEMPORAIRE) / "envois.jsonl"),
                    "SASI_WEBHOOK_SECRET": "secret-operateur",
                    "SASI_WHATSAPP_SECRET_APPLI": "secret-meta"})
 os.environ.pop("SASI_BASE", None)
@@ -146,6 +147,26 @@ def test_echec_d_envoi_sans_exception():
     assert exp.envois[-1]["resultat"].startswith("echec")
     vide = expedition.Expediteur(lambda d, n, z: [], {"sms": Doublure("sms")})
     assert vide.envoyer("abonnes_zone", "Texte") is False
+
+
+def test_chaque_envoi_est_trace_sans_numero_complet():
+    journal = Path(os.environ["SASI_JOURNAL_ENVOIS"])
+    journal.unlink(missing_ok=True)
+    personnes = [{"nom": "Awa N.", "telephone": "+237677553311", "canaux": ["sms"]}]
+    exp = expedition.Expediteur(lambda d, n, z: personnes,
+                                {"sms": Doublure("sms"), "whatsapp": Doublure("whatsapp")},
+                                dormir=lambda s: None)
+    exp.envoyer("abonnes_zone", "SASI URGENCE — Chaudière : +12 °C. Répondez OK A-0007",
+                alerte={"id": "A-0007", "niveau": "urgence"})
+    expedition.Expediteur(lambda d, n, z: [], {"sms": Doublure("sms")}).envoyer(
+        "responsable_securite", "SASI RELANCE — A-0007")
+    envois = expedition.lire_envois()
+    assert [e["resultat"] for e in envois] == ["aucun destinataire", "envoye"], envois
+    recent, ancien = envois
+    assert ancien["alerte"] == "A-0007" and ancien["motif"] == "Urgence"
+    assert ancien["nom"] == "Awa N." and ancien["canal"] == "sms" and ancien["horodatage"] > 0
+    assert recent["motif"] == "Relance"
+    assert "677553311" not in journal.read_text(encoding="utf-8").replace(" ", "")
 
 
 def test_texte_court_avec_code_de_prise_en_charge():

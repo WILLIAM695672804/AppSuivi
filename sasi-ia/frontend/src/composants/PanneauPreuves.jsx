@@ -25,7 +25,7 @@ export default function PanneauPreuves({ alerte, equipement }) {
 
   const points = (relecture?.points || []).filter((p) => p.mesuree !== null);
   return (
-    <Panneau titre="Image et relecture">
+    <Panneau titre="Preuves" complement="figées au déclenchement">
       {urlImage && !imageAbsente ? (
         <figure className="image-thermique">
           <img src={urlImage} alt={`Image thermique de ${equipement.nom} au déclenchement`}

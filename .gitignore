@@ -77,3 +77,4 @@ sasi-ia/jumeau_blender/passerelle.env
 sasi-ia/jumeau_blender/resultats/
 # Données d'exploitation : retours du terrain, questions, étiquettes, bons
 sasi-ia/retours/*.json
+/Documentation SASI/

@@ -33,6 +33,10 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[1]
 JOURNAL_MESSAGES = Path(os.environ.get("SASI_JOURNAL_MESSAGES",
                                        RACINE / "journaux" / "messages.log"))
+# Trace structurée de chaque envoi (une ligne JSON), lue par l'écran « Messages envoyés ».
+# Par défaut à côté de messages.log : rediriger l'un (essais, tests) redirige l'autre.
+JOURNAL_ENVOIS = Path(os.environ.get("SASI_JOURNAL_ENVOIS",
+                                     JOURNAL_MESSAGES.with_name("envois.jsonl")))
 DELAI_RESEAU_S = 10
 ATTENTE_IMAGE_S = 10
 
@@ -41,6 +45,39 @@ def _masquer(telephone):
     """+237 699 00 11 22 → +237…1122 : assez pour reconnaître, pas pour divulguer."""
     chiffres = "".join(c for c in telephone if c.isdigit() or c == "+")
     return chiffres[:4] + "…" + chiffres[-4:] if len(chiffres) > 8 else "…"
+
+
+def motif_du_texte(texte):
+    """« SASI URGENCE — … » → « Urgence » ; « SASI RELANCE — … » → « Relance »."""
+    mots = str(texte or "").split()
+    return mots[1].capitalize() if len(mots) > 1 and mots[0] == "SASI" else "Message"
+
+
+def consigner_envoi(fiche, chemin=None):
+    """Ajoute un envoi au journal structuré. Jamais de numéro complet, jamais d'exception."""
+    chemin = Path(chemin) if chemin else JOURNAL_ENVOIS
+    ligne = {"horodatage": time.time(), **fiche}
+    try:
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        with chemin.open("a", encoding="utf-8") as fichier:
+            fichier.write(json.dumps(ligne, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def lire_envois(limite=200, chemin=None):
+    """Derniers envois, du plus récent au plus ancien."""
+    chemin = Path(chemin) if chemin else JOURNAL_ENVOIS
+    if not chemin.exists():
+        return []
+    lignes = chemin.read_text("utf-8", errors="replace").splitlines()[-max(1, limite):]
+    envois = []
+    for ligne in reversed(lignes):
+        try:
+            envois.append(json.loads(ligne))
+        except ValueError:
+            continue
+    return envois
 
 
 def _numero_international(telephone, indicatif="237"):
@@ -249,8 +286,11 @@ class Expediteur:
     def envoyer(self, destinataire, texte, alerte=None, niveau=None, zone=None):
         """Renvoie True si au moins un message est parti (ou a été journalisé)."""
         personnes = self.annuaire(destinataire, niveau or (alerte or {}).get("niveau"), zone)
+        commun = {"alerte": (alerte or {}).get("id"), "motif": motif_du_texte(texte),
+                  "destinataire": destinataire, "niveau": niveau or (alerte or {}).get("niveau")}
         if not personnes:
             self.envois.append({"destinataire": destinataire, "resultat": "personne"})
+            consigner_envoi({**commun, "canal": None, "resultat": "aucun destinataire"})
             return False
         image = None
         if any("whatsapp" in p["canaux"] for p in personnes):
@@ -270,6 +310,10 @@ class Expediteur:
                     resultat = f"echec : {type(souci).__name__}"
                 self.envois.append({"destinataire": destinataire, "canal": canal_nom,
                                     "a": _masquer(personne["telephone"]), "resultat": resultat})
+                consigner_envoi({**commun, "nom": personne.get("nom"), "canal": canal_nom,
+                                 "a": _masquer(personne["telephone"]),
+                                 "image": bool(image) and canal_nom == "whatsapp",
+                                 "resultat": resultat})
         del self.envois[:-200]
         return au_moins_un
 

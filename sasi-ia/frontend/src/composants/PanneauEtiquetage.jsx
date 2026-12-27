@@ -53,7 +53,8 @@ export default function PanneauEtiquetage({ equipement, classes }) {
   };
 
   return (
-    <Panneau titre="Étiqueter la période" complement="C0 à C4, validé par l’équipe">
+    <>
+    <Panneau titre="Étiqueter la période" complement="validé par l’équipe">
       {autorise ? (
         <>
           <div className="deux-colonnes">
@@ -86,18 +87,20 @@ export default function PanneauEtiquetage({ equipement, classes }) {
           {message && <p className="note" role="status">{message}</p>}
         </>
       ) : <p className="note">Étiquetage réservé aux équipes de terrain et de sécurité.</p>}
-      <h3>Dernières étiquettes</h3>
-      {liste.length === 0 ? <p className="note">Aucune.</p> : (
-        <ul className="facteurs">
+    </Panneau>
+    <Panneau titre="Dernières étiquettes">
+      {liste.length === 0 ? <p className="note">Aucune étiquette pour cet équipement.</p> : (
+        <ol className="hist">
           {liste.slice(0, 8).map((e) => (
             <li key={e.id}>
-              <strong>{e.classe}</strong> · {date(e.debut * 1000)} {heure(e.debut * 1000)} →
-              {' '}{heure(e.fin * 1000)} · {e.par}{e.commentaire ? ` — ${e.commentaire}` : ''}
-              {e.appris ? ' · apprise' : ''}
+              <span className="h">{date(e.debut * 1000)}</span>
+              <span><b>{e.classe}</b> · {heure(e.debut * 1000)} → {heure(e.fin * 1000)} · {e.par}
+                {e.commentaire ? ` — ${e.commentaire}` : ''}{e.appris ? ' · apprise' : ''}</span>
             </li>
           ))}
-        </ul>
+        </ol>
       )}
     </Panneau>
+    </>
   );
 }

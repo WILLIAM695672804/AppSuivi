@@ -137,8 +137,15 @@ export function ATraiter({ D, questions, ouvert, fermer, aller }) {
           <div className="st8">
             <div className="h3">Problème technique</div>
             <div className="avert st8">
-              <b>{technique.camera || technique.type}</b>
+              <div className="lg">
+                <b>{technique.camera ? `${technique.camera} muette` : technique.type}</b>
+                {technique.depuis && <span className="petit fin">{depuis(technique.depuis)}</span>}
+              </div>
               <p>{technique.message}</p>
+              <div className="lg">
+                <Button variant="secondary" size="sm" onClick={() => { fermer(); aller('images'); }}>
+                  Voir la caméra</Button>
+              </div>
             </div>
           </div>
         )}

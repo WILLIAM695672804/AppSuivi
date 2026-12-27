@@ -21,6 +21,7 @@ Correspondance risque → niveau (seuils choisis sur la validation) :
 """
 
 import json
+import math
 import os
 from collections import OrderedDict, defaultdict, deque
 
@@ -85,6 +86,21 @@ def _motif_du_niveau(niveau, prediction, seuils):
         return (f" Surveillance : classe {prediction['classe']} avec une anomalie "
                 "mesurée, sans seuil de probabilité franchi.")
     return ""
+
+
+
+def valeurs_finies(objet):
+    """Copie où chaque flottant non fini (NaN, infini) devient None : le JSON
+    standard les refuse, et un seul suffisait à faire échouer l'écran du risque."""
+    if isinstance(objet, float):
+        return objet if math.isfinite(objet) else None
+    if isinstance(objet, dict):
+        return {cle: valeurs_finies(valeur) for cle, valeur in objet.items()}
+    if isinstance(objet, (list, tuple)):
+        return [valeurs_finies(valeur) for valeur in objet]
+    if isinstance(objet, np.generic):
+        return valeurs_finies(objet.item())
+    return objet
 
 
 class ServiceSFPP:
@@ -190,12 +206,14 @@ class ServiceSFPP:
             "scenario_libelle": LIBELLES_SCENARIOS.get(derniere["scenario"]),
             "action": derniere["action"], "valide": bool(derniere["valide"]),
             "seuils": modele.seuils, "version": self.moteur.version,
-            "poids_fusion": list(modele.fusion.poids)}
+            "poids_fusion": list(modele.fusion.poids),
+            "grandeurs": {g: round(float(v), 3) for g, v in tableau.iloc[-1].items()
+                          if isinstance(v, (int, float, np.floating)) and math.isfinite(float(v))}}
         prediction["niveau"] = self._niveau(equipement, prediction, modele, tableau)
         self.dernieres[equipement] = prediction
         self.compteurs["predictions"] += 1
         self.publier(SUJET_RISQUE.format(site=self.site.identifiant, equipement=equipement),
-                     json.dumps(prediction))
+                     json.dumps(valeurs_finies(prediction), allow_nan=False))
         if self.depot:
             try:
                 self.depot.enregistrer_prediction_risque(prediction)

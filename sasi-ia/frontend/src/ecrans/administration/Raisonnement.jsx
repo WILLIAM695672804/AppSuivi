@@ -1,3 +1,4 @@
+import ActionAdmin from '../../composants/ActionAdmin.jsx';
 import React, { useCallback, useEffect, useState } from 'react';
 
 import EnAttente from '../../composants/EnAttente.jsx';
@@ -60,9 +61,11 @@ export default function Raisonnement() {
 
   const bouton = administre && (
     <div className="boutons-ligne">
-      <Button variant="primary" onClick={inspecter} disabled={enCours}>
-        {enCours ? 'Inspection en cours…' : 'Inspecter le modèle en service'}
-      </Button>
+      <ActionAdmin>
+        <Button variant="primary" size="sm" onClick={inspecter} disabled={enCours}>
+          {enCours ? 'Inspection en cours…' : 'Inspecter le modèle en service'}
+        </Button>
+      </ActionAdmin>
       <span className="precision">
         L’inspection relit les mesures d’apprentissage et interroge le modèle ;
         elle ne le modifie pas.

@@ -47,6 +47,19 @@ def client_connecte(identifiant):
     return client
 
 
+def test_envois_reserves_a_l_administration_sante_aux_equipes():
+    _preparer()
+    technicien, admin, chef = (client_connecte(i) for i in ("marc.t", "admin", "chef"))
+    assert technicien.get("/api/messages/envois").status_code == 403
+    reponse = admin.get("/api/messages/envois")
+    assert reponse.status_code == 200 and "envois" in reponse.json()
+    sante = technicien.get("/api/exploitation/sante")
+    assert sante.status_code == 200, sante.text
+    assert {"equipements_total", "cameras", "serveur_de_messages"} <= set(sante.json())
+    assert "cle_audit" not in sante.json(), "aucun détail de sécurité pour les équipes"
+    assert chef.get("/api/exploitation/sante").status_code == 403, "le super-administrateur n'exploite pas"
+
+
 def test_lecture_sans_compte_refusee():
     client = TestClient(serveur.app)
     assert client.get("/api/alertes").status_code == 401

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
+import ActionAdmin from '../../composants/ActionAdmin.jsx';
 import Panneau from '../../composants/Panneau.jsx';
 import { useDonnees } from '../../services/donnees.jsx';
 import { abonnements as abonnementsExemple, utilisateurs as utilisateursExemple }
@@ -117,13 +118,13 @@ export default function Utilisateurs() {
 
   return (
     <div className="onglet-contenu">
-      <Panneau titre="Utilisateurs" complement={`${utilisateurs.length} comptes`}>
+      <ActionAdmin>
+        <Button variant="primary" size="sm" icon="plus" onClick={() => setNouveau({ ...NOUVEAU })}>
+          Créer un compte
+        </Button>
+      </ActionAdmin>
+      <Panneau titre="Comptes" complement={`${utilisateurs.length} compte${utilisateurs.length > 1 ? 's' : ''}${utilisateurs.some((u) => u.actif === false) ? `, dont ${utilisateurs.filter((u) => u.actif === false).length} désactivé${utilisateurs.filter((u) => u.actif === false).length > 1 ? 's' : ''}` : ''}`}>
         {message && <p className="note" role="status">{message}</p>}
-        <div className="cellule-actions">
-          <Button variant="secondary" size="sm" onClick={() => setNouveau({ ...NOUVEAU })}>
-            Créer un compte
-          </Button>
-        </div>
         <DataTable
           rowKey="identifiant"
           rows={utilisateurs}

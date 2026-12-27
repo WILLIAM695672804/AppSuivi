@@ -8,7 +8,7 @@ import ReglageSeuils from '../composants/ReglageSeuils.jsx';
 import { useDonnees, useSerie } from '../services/donnees.jsx';
 import { date, duree, signe } from '../services/format.js';
 import {
-  Button, Dialog, EmptyState, Field, LevelBadge, Select, StatCard, StatusBanner,
+  Button, Dialog, EmptyState, Field, LEVEL_LABEL, LevelBadge, Select, StatCard, StatusBanner,
   TemperatureChart, Textarea, formatTemperature,
 } from '../systeme.js';
 
@@ -51,23 +51,27 @@ export default function FicheEquipement({ id, aller }) {
   const bonEtat = eq.niveau === 'normal' && !ecartNotable;
   const titreEtat = bonEtat ? 'Cet équipement va bien, et voici pourquoi'
     : eq.niveau === 'normal' ? `Aucune alerte, mais un écart de ${signe(ecart)} °C à suivre`
-      : 'État actuel';
+      : `${eq.nom}, en ${LEVEL_LABEL[eq.niveau]?.toLowerCase()}`;
+  const nomDansTitre = !bonEtat && eq.niveau !== 'normal';
 
   return (
     <div className="ecran">
-      <button type="button" className="fil" onClick={() => aller('equipements')}>
-        ‹ Équipements
-      </button>
+      <div><button type="button" className="lien" onClick={() => aller('equipements')}>‹ Équipements</button></div>
 
-      <div className="fiche-entete">
-        <LevelBadge level={eq.niveau} size="lg" />
-        <div>
-          <h1>{eq.nom}</h1>
-          <p className="fiche-sous-titre">
-            {eq.id} · Zone {eq.zone} · {D.familles[eq.famille]} · {eq.camera}
-          </p>
+      <section className={`hero compact${eq.niveau === 'urgence' ? ' urgence' : ''}`}>
+        <LevelBadge level={eq.niveau} size="lg" tone={eq.niveau === 'urgence' ? 'solid' : 'soft'} />
+        <div className="hero-texte">
+          <h1>{titreEtat}</h1>
+          <p>{nomDansTitre ? '' : `${eq.nom} · `}{eq.id} · Zone {eq.zone} · {D.familles[eq.famille]} · criticité {eq.criticite} sur 3</p>
         </div>
-      </div>
+        {alerte ? (
+          <Button variant="secondary" size="lg" onClick={() => aller('alerte', alerte.id)}>
+            Voir l’alerte {alerte.id}
+          </Button>
+        ) : (
+          <Button variant="secondary" size="lg" onClick={() => aller('suivi')}>Ouvrir le suivi</Button>
+        )}
+      </section>
 
       {eq.enApprentissage ? (
         <StatusBanner kind="apprentissage" title="Période d’apprentissage en cours">
@@ -76,15 +80,15 @@ export default function FicheEquipement({ id, aller }) {
         </StatusBanner>
       ) : (
         <StatusBanner kind="apprentissage" title="Période d’apprentissage terminée">
-          La plage normale est apprise (4 semaines d’observation).
+          La plage normale est apprise sur quatre semaines d’observation.
           {eq.finApprentissage && ` Terminée le ${date(eq.finApprentissage)}.`}
         </StatusBanner>
       )}
 
-      <div className="deux-colonnes">
-        <div>
-          <Panneau titre={titreEtat}>
-            <div className="compteurs compteurs-trois">
+      <div className="large">
+        <div className="st">
+          <section className="panneau st">
+            <div className="g3">
               <StatCard label="Mesurée" size="lg" unit="°C" level={eq.niveau}
                 value={derniere === null ? '—' : formatTemperature(derniere)} />
               <StatCard label="Attendue" size="lg" unit="°C"
@@ -100,11 +104,14 @@ export default function FicheEquipement({ id, aller }) {
                 la durée. Cet écart reste en deçà, mais mérite un coup d’œil.
               </p>
             )}
-            <ReglageSeuils equipement={eq} mesuree={derniere} attendue={attendue} />
-          </Panneau>
+            <div className="st8">
+              <div className="h3">Position entre la plage normale et les seuils fixes</div>
+              <ReglageSeuils equipement={eq} mesuree={derniere} attendue={attendue} />
+            </div>
+          </section>
 
           <Panneau titre="24 dernières heures">
-            {!donnees ? <EnAttente hauteur={300} /> : (
+            {!donnees ? <EnAttente hauteur={260} /> : (
               <TemperatureChart
                 series={[{ id: eq.id, label: eq.nom, points: donnees.mesure }]}
                 expected={{ points: donnees.attendu }}
@@ -113,71 +120,62 @@ export default function FicheEquipement({ id, aller }) {
                   { level: 'inspection', value: eq.seuilInspection },
                   { level: 'urgence', value: eq.seuilUrgence },
                 ]}
-                height={300}
+                height={260}
               />
             )}
           </Panneau>
 
           <Panneau titre="Historique des alertes et des interventions">
             {passees.length === 0 ? (
-              <EmptyState title="Aucune alerte enregistrée" tone="ok">
-                Cet équipement n’a jamais déclenché d’alerte.
-              </EmptyState>
+              <p className="note">Aucune alerte enregistrée : cet équipement n’a jamais déclenché d’alerte.</p>
             ) : (
-              <ul className="historique">
+              <ol className="hist hist-actions">
                 {passees.map((a) => (
                   <li key={a.id}>
-                    <LevelBadge level={a.niveau} size="sm" />
+                    <span className="h">{date(a.debut)}</span>
                     <span>
-                      {a.id} · {duree(a.debut, a.fin, D.maintenant)}
-                      {' · '}justifiée : {a.justifiee ? 'oui' : 'non'} · {a.compteRendu}
+                      <b>{a.id}</b> · {LEVEL_LABEL[a.niveau]} · {duree(a.debut, a.fin, D.maintenant)}
+                      {' · '}justifiée : {a.justifiee === true ? 'oui' : a.justifiee === false ? 'non' : '—'}
+                      {a.compteRendu ? ` · ${a.compteRendu}` : ''}
                     </span>
-                    <Button size="sm" variant="quiet"
-                      onClick={() => aller('suivi')}>Revoir les 24 h</Button>
+                    <Button size="sm" variant="quiet" onClick={() => aller('alerte', a.id)}>Revoir l’alerte</Button>
                   </li>
                 ))}
-              </ul>
+              </ol>
             )}
           </Panneau>
         </div>
 
-        <div>
-          <Panneau titre="Identité">
-            <dl className="proprietes">
-              <dt>Identifiant</dt><dd>{eq.id}</dd>
-              <dt>Zone</dt><dd>Zone {eq.zone}</dd>
-              <dt>Famille</dt><dd>{D.familles[eq.famille]}</dd>
-              <dt>Criticité</dt><dd>{eq.criticite} sur 3</dd>
-              <dt>Caméra</dt><dd>{eq.camera}</dd>
-              <dt>Mise en température</dt><dd>{eq.tempsMontee} min</dd>
-            </dl>
-          </Panneau>
-
-          <Panneau titre="Plage normale et seuils">
-            <dl className="proprietes">
-              <dt>Plage normale</dt><dd>{eq.plageBasse} à {eq.plageHaute} °C</dd>
-              <dt>Seuil d’inspection</dt><dd>{eq.seuilInspection} °C</dd>
-              <dt>Seuil d’urgence</dt><dd>{eq.seuilUrgence} °C</dd>
-            </dl>
-            {eq.remarque && <p className="note">{eq.remarque}</p>}
-          </Panneau>
-
-          <Panneau titre="Actions">
-            <div className="boutons-colonne">
-              <Button variant="primary" onClick={() => aller('suivi')}>
-                Ouvrir le suivi des températures
-              </Button>
+        <aside className="st">
+          <Panneau titre="Agir">
+            <div className="st8">
               <PanneauSuspension equipement={eq} />
               <Button variant="quiet" onClick={() => setSignalement(true)}>
                 Signaler un échauffement non détecté
               </Button>
             </div>
             {retour && <p className="note">{retour}</p>}
+            <p className="pied">Une urgence sur seuil fixe passe toujours, même en maintenance ou en sommeil.</p>
           </Panneau>
-        </div>
-      </div>
 
-      <PanneauAssistant equipement={eq} />
+          <Panneau titre="Identité">
+            <dl className="dl">
+              <dt>Caméra</dt><dd>{eq.camera || '—'}</dd>
+              <dt>Criticité</dt><dd>{eq.criticite} sur 3</dd>
+              <dt>Mise en température</dt><dd>{eq.tempsMontee ?? '—'} min</dd>
+              <dt>Plage normale</dt><dd>{eq.plageBasse} à {eq.plageHaute} °C</dd>
+              <dt>Seuil d’inspection</dt><dd>{eq.seuilInspection} °C</dd>
+              <dt>Seuil d’urgence</dt><dd>{eq.seuilUrgence} °C</dd>
+              <dt>Apprentissage</dt>
+              <dd>{eq.enApprentissage ? `en cours, ${eq.joursApprentissage ?? 0} jours sur 28`
+                : eq.finApprentissage ? `terminé le ${date(eq.finApprentissage)}` : 'terminé'}</dd>
+            </dl>
+            {eq.remarque && <p className="pied">{eq.remarque}</p>}
+          </Panneau>
+
+          <PanneauAssistant equipement={eq} />
+        </aside>
+      </div>
 
       <Dialog
         open={signalement}

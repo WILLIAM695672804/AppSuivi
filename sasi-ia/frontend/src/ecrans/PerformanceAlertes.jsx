@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import Panneau from '../composants/Panneau.jsx';
 import { useDonnees } from '../services/donnees.jsx';
 import { heure } from '../services/format.js';
-import { DataTable, EmptyState, Field, Select, StatCard } from '../systeme.js';
+import { Chip, DataTable, EmptyState, StatCard } from '../systeme.js';
 
 const STATUTS = {
   conforme: 'conforme',
@@ -37,20 +37,19 @@ export default function PerformanceAlertes() {
 
   return (
     <div className="onglet-contenu">
-      <div className="filtres">
-        <Field label="Période">
-          <Select value={jours} onChange={(e) => setJours(e.target.value)}>
-            <option value="1">24 heures</option>
-            <option value="7">7 jours</option>
-            <option value="30">30 jours</option>
-          </Select>
-        </Field>
-        <Field label="Postes qui reçoivent les alertes">
-          <Select value={operateurs} onChange={(e) => setOperateurs(e.target.value)}>
-            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
-          </Select>
-        </Field>
-      </div>
+      <section className="panneau">
+        <div className="lg" role="group" aria-label="Filtres du rapport">
+          <span className="petit">Période</span>
+          {[['1', '24 heures'], ['7', '7 jours'], ['30', '30 jours']].map(([v, l]) => (
+            <Chip key={v} label={l} selected={jours === v} onClick={() => setJours(v)} />
+          ))}
+          <span className="petit filtre-suivant">Postes qui reçoivent les alertes</span>
+          {['1', '2', '3', '4'].map((n) => (
+            <Chip key={n} label={n} aria-label={`${n} poste${n > 1 ? 's' : ''}`}
+              selected={String(operateurs) === n} onClick={() => setOperateurs(n)} />
+          ))}
+        </div>
+      </section>
 
       {erreur && <p className="note" role="alert">{erreur}</p>}
       {!bilan ? (
@@ -59,7 +58,7 @@ export default function PerformanceAlertes() {
         </EmptyState>
       ) : (
         <>
-          <Panneau titre="Indicateurs" complement={`${bilan.alertes} alertes sur la période`}>
+          <Panneau titre="Le système guide-t-il l’attention ou l’épuise-t-il ?" complement={`${bilan.alertes} alerte${bilan.alertes > 1 ? 's' : ''} sur la période, au sens d’ISA-18.2 et d’EEMUA 191`}>
             <DataTable
               rowKey="clef"
               rows={bilan.indicateurs}

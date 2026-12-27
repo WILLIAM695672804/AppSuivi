@@ -32,7 +32,7 @@ describe('risque incendie (SFPP, niveau 5)', () => {
   it('signale un moteur inactif sans rien inventer', async () => {
     const donnees = await donneesExemple();
     render(<Rendu donnees={donnees}><RisqueIncendie /></Rendu>);
-    expect(await screen.findByText('Moteur prédictif SFPP inactif')).toBeInTheDocument();
+    expect(await screen.findByText('Prédiction inactive')).toBeInTheDocument();
   });
 
   it('affiche P5/P15/P30, la classe, le scénario, puis le détail et l’étiquetage', async () => {
@@ -45,11 +45,12 @@ describe('risque incendie (SFPP, niveau 5)', () => {
     donnees.sfppEtiquettes = vi.fn().mockResolvedValue([]);
     donnees.etiqueter = vi.fn().mockResolvedValue({ id: 'E-00001' });
     render(<Rendu donnees={donnees}><RisqueIncendie /></Rendu>);
-    const ligne = (await screen.findByText('Frottement de transmission')).closest('tr');
+    const ligne = await screen.findByRole('button', { name: new RegExp(donnees.equipements[0].nom) });
     expect(within(ligne).getByText('62 %').tagName).toBe('STRONG');
     expect(within(ligne).getByText('2,0 %').tagName).not.toBe('STRONG');
     expect(within(ligne).getByText(/C2 · Précurseur potentiel/)).toBeInTheDocument();
     fireEvent.click(ligne);
+    expect(screen.getByText(/Frottement de transmission/)).toBeInTheDocument();
     expect(await screen.findByText('Arrêter la transmission.')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /30 minutes/ })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Classe/), { target: { value: 'C3' } });
@@ -69,7 +70,7 @@ describe('risque incendie (SFPP, niveau 5)', () => {
       actif: true, classes: CLASSES_SFPP, equipements: { [id]: prediction(id) } });
     donnees.sfppEtiquettes = vi.fn().mockResolvedValue([]);
     render(<Rendu donnees={donnees}><RisqueIncendie /></Rendu>);
-    fireEvent.click((await screen.findByText('Frottement de transmission')).closest('tr'));
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(donnees.equipements[0].nom) }));
     expect(await screen.findByText(/Étiquetage réservé/)).toBeInTheDocument();
   });
 });
