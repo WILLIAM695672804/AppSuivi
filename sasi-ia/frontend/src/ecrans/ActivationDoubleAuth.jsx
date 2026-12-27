@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
+import CodeQR from '../composants/CodeQR.jsx';
 import { activerDoubleAuth, preparerDoubleAuth } from '../services/session.js';
 import { Button, Field, TextInput } from '../systeme.js';
 
@@ -53,9 +54,19 @@ export default function ActivationDoubleAuth({ session, surActivee, seDeconnecte
             <ol className="etapes">
               <li>Installez une application d’authentification gratuite : Aegis, FreeOTP ou
                 Google Authenticator.</li>
-              <li>Choisissez « Ajouter un compte », puis « Saisir une clé de configuration ».</li>
-              <li>Recopiez la clé ci-dessous, type « basé sur l’heure ».</li>
+              <li>Choisissez « Ajouter un compte », puis « Scanner un code QR », et visez le code
+                ci-dessous.</li>
+              <li>À défaut de caméra, choisissez « Saisir une clé de configuration » et recopiez la
+                clé, type « basé sur l’heure ».</li>
             </ol>
+            {cle && (
+              <div className="qr-totp">
+                <CodeQR texte={cle.adresse}
+                  libelle={`Code QR à scanner : compte ${cle.emetteur}:${cle.compte}`} />
+                <p className="sous">Ne photographiez ni ne partagez ce code : il donne accès au
+                  second facteur de votre compte.</p>
+              </div>
+            )}
             {cle && (
               <dl className="proprietes cle-totp">
                 <dt>Compte</dt><dd>{cle.emetteur}:{cle.compte}</dd>
