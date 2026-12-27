@@ -1,0 +1,527 @@
+{
+  "version": 1,
+  "avertissement": "Produits de référence choisis comme représentatifs : ils ne sont pas les équipements réellement installés sur le site SIM01. Remplacer chaque référence par celle de la plaque signalétique dès qu'elle est connue.",
+  "budget_faces": 60000,
+  "exclure_motifs": [
+    "human",
+    "person",
+    "people",
+    "man_",
+    "worker",
+    "operator",
+    "operario",
+    "hombre",
+    "trabajador",
+    "persona",
+    "character",
+    "ground",
+    "floor",
+    "suelo",
+    "piso",
+    "backdrop",
+    "skydome"
+  ],
+  "elements": [
+    {
+      "objets": [
+        "Z1-ELV-01"
+      ],
+      "role": "Élévateur à godets",
+      "reference": {
+        "fabricant": "4B Braime (surveillance des paliers)",
+        "modele": "Watchdog Elite / capteurs T500 Hotbus",
+        "notice": "https://www.go4b.com/Usa/products/hazard-monitoring-systems/watchdog-elite-hazard-monitor.asp"
+      },
+      "donnees_constructeur": {
+        "exigence": "NFPA 61 et OSHA : surveillance de la température ou des vibrations des paliers d'élévateur, avec alarme et arrêt automatique sur échauffement.",
+        "consigne_numerique": "Non publiée : réglée par l'installateur."
+      },
+      "comparaison_sasi": "SASI : plage 40–70 °C, inspection 70, urgence 80 (relevé terrain). Cohérent avec l'exigence ; aucune valeur constructeur à opposer.",
+      "modele_3d": {
+        "source": "sketchfab",
+        "uid": "633eb98510a74a3d8f484530b32a7122",
+        "titre": "BUCKET ELEVATOR | ELEVADOR DE CANGILONES",
+        "auteur": "ENGIPROS",
+        "profil": "https://sketchfab.com/engipros",
+        "licence": "CC Attribution",
+        "url": "https://sketchfab.com/3d-models/bucket-elevator-elevador-de-cangilones-633eb98510a74a3d8f484530b32a7122",
+        "faces": 1445116,
+        "exclure_materiaux": "^(Worker_.*|Color_I08|material|material_0|edge_color000255|edge_color2552290255|edge_color255255255255)$"
+      },
+      "ajustement": "hauteur"
+    },
+    {
+      "objets": [
+        "Z1-VIS-01"
+      ],
+      "role": "Vis à grain",
+      "reference": {
+        "fabricant": "—",
+        "modele": "—"
+      },
+      "donnees_constructeur": {
+        "exigence": "Même exigence de surveillance des paliers que l'élévateur (NFPA 61)."
+      },
+      "comparaison_sasi": "SASI : 40–70 / 70 / 80 °C, identique à l'élévateur.",
+      "modele_3d": null,
+      "motif": "Aucun modèle libre convenable (recherche Sketchfab « screw conveyor », « auger conveyor ») : géométrie procédurale conservée."
+    },
+    {
+      "objets": [
+        "Z1-MOU-01"
+      ],
+      "role": "Moulin à malt",
+      "reference": {
+        "fabricant": "Künzel / Brouwland (ordre de grandeur)",
+        "modele": "Moulin à cylindres 1 000 kg/h",
+        "notice": "https://brouwland.com/en/milling/12200-malt-mill-1000-kg-h-380-v-40-kw.html"
+      },
+      "donnees_constructeur": {
+        "moulin_1000_kg_h": "4,0 kW, 380 V, 76 × 101 × 66 cm",
+        "moulin_4000_kg_h": "15 kW, 82 × 105 × 81 cm",
+        "kunzel_6_cylindres": "3 t/h, moteur 7,5 kW à 1 450 tr/min (annonce d'occasion)"
+      },
+      "comparaison_sasi": "SASI : 20–35 / 35 / 40 °C. Le journal signale déjà ce seuil comme trop bas pour le climat de Douala.",
+      "modele_3d": null,
+      "motif": "Aucun modèle libre de moulin à cylindres : géométrie procédurale conservée."
+    },
+    {
+      "objets": [
+        "Z2-CHE-01"
+      ],
+      "role": "Chaudière d'ébullition",
+      "reference": {
+        "fabricant": "—",
+        "modele": "—"
+      },
+      "donnees_constructeur": {},
+      "comparaison_sasi": "SASI : 150–250 / 280 / 300 °C (relevé terrain).",
+      "modele_3d": null,
+      "motif": "Les constructeurs de salles de brassage ne publient pas de modèles ; les modèles libres trouvés sont des bouilloires domestiques."
+    },
+    {
+      "objets": [
+        "Z3-GFG-01"
+      ],
+      "role": "Groupe froid (glycol, ammoniac)",
+      "reference": {
+        "fabricant": "GEA",
+        "modele": "BluAstrum (vis) / Galaxy",
+        "notice": "https://gea.com/it/products/chillers/galaxy-chiller-series"
+      },
+      "donnees_constructeur": {
+        "sortie_fluide": "−29 à +18 °C (BluAstrum, BluGenium)",
+        "point_nominal_galaxy": "glycol à 20 °F (−7 °C) en sortie",
+        "architecture": "Ammoniac confiné en salle des machines, glycol vers la cave (GEA)"
+      },
+      "comparaison_sasi": "Document terrain : −7 °C, seuil ≤ −10 °C ; GEA confirme −7 °C comme point nominal. SASI : −8 à −6 °C mais seuils par défaut vers le haut (+9 / +24 °C) : le risque de gel n'est pas surveillé.",
+      "ajustement": "gabarit",
+      "modele_3d_ecarte": {
+        "source": "sketchfab",
+        "uid": "ce3d1e5e5dc9475ba4000c38ff6a83ec",
+        "titre": "Industrial Water Chiller",
+        "auteur": "jdlaolong",
+        "profil": "https://sketchfab.com/jdlaolong",
+        "licence": "CC Attribution",
+        "url": "https://sketchfab.com/3d-models/industrial-water-chiller-ce3d1e5e5dc9475ba4000c38ff6a83ec",
+        "faces": 23511,
+        "remarque": "Modèle généré par IA (Meshy) : silhouette juste, détails approximatifs."
+      },
+      "modele_3d": null,
+      "motif": "Modèle généré par IA essayé puis écarté le 21/12/2026 : surfaces grossières, moins fidèles que la géométrie procédurale. Pour le réactiver, renommer « modele_3d_ecarte » en « modele_3d »."
+    },
+    {
+      "objets": [
+        "Z3-PTR-01"
+      ],
+      "role": "Pompe de transfert (hygiénique)",
+      "reference": {
+        "fabricant": "Alfa Laval",
+        "modele": "LKH",
+        "notice": "https://assets.alfalaval.com/documents/p3b57b8c/alfa-laval-ese00698-lkh-manual-en-gb.pdf",
+        "fiche": "https://www.alfalaval.us/globalassets/documents/products/fluid-handling/pumps/centrifugal-pumps/lkh/alfa-laval-lkh-centrifugal-pump---product-leaflet---ese00263.pdf",
+        "cao": "https://alfalaval.com/products/fluid-handling/cad"
+      },
+      "donnees_constructeur": {
+        "temperature_produit": "−10 à +140 °C (joints EPDM)",
+        "pression": "500 kPa (5 bar) pour LKH-70 et LKH-85 à 90",
+        "fluide_de_rincage": "70 °C maximum"
+      },
+      "comparaison_sasi": "SASI : 40–60 °C (le document terrain indiquait −7 °C, probablement recopié). Une pompe de transfert de moût ou de bière tourne entre 2 et 80 °C selon l'étape : la plage SASI est à confirmer sur le site.",
+      "modele_3d": {
+        "source": "sketchfab",
+        "uid": "dee0b9325925453eb20acfcbeb1add91",
+        "titre": "CENTRIFUGAL PUMP - HORIZONTAL END SUCTION",
+        "auteur": "ENGIPROS",
+        "profil": "https://sketchfab.com/engipros",
+        "licence": "CC Attribution",
+        "url": "https://sketchfab.com/3d-models/centrifugal-pump-horizontal-end-suction-dee0b9325925453eb20acfcbeb1add91",
+        "faces": 59872,
+        "exclure_materiaux": "^(auto_1[5-9]|auto_2[01]|Cobalt|edge_color25311027255)$"
+      },
+      "ajustement": "gabarit"
+    },
+    {
+      "objets": [
+        "Z4-CHV-01"
+      ],
+      "role": "Chaudière vapeur (tubes de fumée)",
+      "reference": {
+        "fabricant": "Bosch Industriekessel",
+        "modele": "Universal UL-S",
+        "notice": "https://www.bosch-industrial.com/global/en/ocs/commercial-industrial/universal-steam-boiler-ul-s-ul-sx-669474-p/",
+        "fiche": "https://www.bosch-industrial.com/global/media/country_pool/service/data_sheets/da009-6.pdf"
+      },
+      "donnees_constructeur": {
+        "production": "1 250 à 28 000 kg/h de vapeur",
+        "pression_de_securite": "jusqu'à 30 bar",
+        "temperature_maximale": "jusqu'à 235 °C",
+        "economiseur": "intégré ; un condenseur optionnel abaisse les fumées jusqu'à 50 °C"
+      },
+      "comparaison_sasi": "SASI : plage 150–230, inspection 240, urgence 245 °C. Les deux seuils dépassent la température maximale de conception (235 °C) : une alerte à 236 °C serait déjà justifiée. À faire valider par le chaudiériste.",
+      "modele_3d": {
+        "source": "sketchfab",
+        "uid": "9c4af7dc024f41c1b43ebc0dbe10a388",
+        "titre": "Fired Boiler",
+        "auteur": "MechLab3D",
+        "profil": "https://sketchfab.com/MechLab85",
+        "licence": "CC Attribution",
+        "url": "https://sketchfab.com/3d-models/fired-boiler-9c4af7dc024f41c1b43ebc0dbe10a388",
+        "faces": 1034338
+      },
+      "ajustement": "gabarit"
+    },
+    {
+      "objets": [
+        "Z4-ARM-01-A",
+        "Z4-ARM-01-B",
+        "Z4-ARM-01-C"
+      ],
+      "role": "Armoire électrique (trois phases)",
+      "reference": {
+        "fabricant": "Rittal",
+        "modele": "VX25",
+        "notice": "https://www.rittal.com/au-en/Software/CAD-Data",
+        "cao": "https://www.rittal.com/au-en/Software/CAD-Data"
+      },
+      "donnees_constructeur": {
+        "exemple_dimensions": "VX 8245.000 : 1 200 × 1 400 × 500 mm ; VX 9666.916 : 850 × 2 000 × 600 mm",
+        "norme": "Conception vérifiée selon IEC 61439-1/-2. Conditions normales de service de la norme : air ambiant ≤ 40 °C et moyenne sur 24 h ≤ 35 °C."
+      },
+      "comparaison_sasi": "SASI : 15–35 / 50 / 65 °C. La borne de 35 °C correspond à la moyenne journalière admise par IEC 61439 : dans une chaufferie de Douala, la mesure dépassera cette valeur sans défaut.",
+      "modele_3d": null,
+      "motif": "Les trois phases doivent rester trois objets distincts, chacun coloré par SASI : géométrie procédurale conservée. Le modèle Rittal (STEP, compte requis) peut habiller la vitrine."
+    },
+    {
+      "objets": [
+        "Z5-ETQ-01"
+      ],
+      "role": "Étiqueteuse",
+      "reference": {
+        "fabricant": "—",
+        "modele": "—"
+      },
+      "donnees_constructeur": {},
+      "comparaison_sasi": "SASI : 40–45 °C (lecture ambiguë du document terrain).",
+      "modele_3d": null,
+      "motif": "Krones, Sidel et KHS ne publient pas de modèles ; aucun modèle libre trouvé."
+    },
+    {
+      "objets": [
+        "Z5-PAS-01"
+      ],
+      "role": "Pasteurisateur tunnel",
+      "reference": {
+        "fabricant": "Krones",
+        "modele": "LinaFlex",
+        "notice": "https://www.krones.com/en/products/machines/pasteurisation-beer.php"
+      },
+      "donnees_constructeur": {
+        "regulation": "Pilotage par unités de pasteurisation (UP)",
+        "exemple": "Machine Krones (Sander Hansen) : 25,3 UP à 60 °C, 54,2 min de traitement (annonce d'occasion)",
+        "eau_de_vidange": "80 °C maximum (LinaFlex 2013, annonce d'occasion)"
+      },
+      "comparaison_sasi": "SASI : 60–67 °C, cohérent avec la pasteurisation à 60 °C.",
+      "modele_3d": null,
+      "motif": "Aucun modèle libre de pasteurisateur tunnel."
+    },
+    {
+      "objets": [
+        "Z5-CNV-01"
+      ],
+      "role": "Convoyeur",
+      "reference": {
+        "fabricant": "SEW-Eurodrive (motoréducteur)",
+        "modele": "Série DR",
+        "notice": "https://download.sew-eurodrive.com/download/pdf/25957074.pdf"
+      },
+      "donnees_constructeur": {
+        "protection_thermique": "Sonde /TF ou thermostats /TH dans le bobinage (option)"
+      },
+      "comparaison_sasi": "SASI : 40–45 °C.",
+      "modele_3d": {
+        "source": "fichier",
+        "chemin": "../../../WILLY/CONVOYEUR.blend",
+        "titre": "conveyor_belt_a08 (NVIDIA SimReady)",
+        "auteur": "NVIDIA",
+        "licence": "Conditions NVIDIA Omniverse (à vérifier avant diffusion)",
+        "prendre": "^(?!VFX_Jumeau|Colis)"
+      },
+      "ajustement": "repetition"
+    },
+    {
+      "objets": [
+        "Z6-CUV-01"
+      ],
+      "role": "Cuve de nettoyage en place",
+      "reference": {
+        "fabricant": "—",
+        "modele": "—"
+      },
+      "donnees_constructeur": {},
+      "comparaison_sasi": "SASI : 70–85 °C, valeur absente du document terrain.",
+      "ajustement": "hauteur",
+      "modele_3d_ecarte": {
+        "source": "sketchfab",
+        "uid": "0b112289d2694836abe8cea6a2ba4ed3",
+        "titre": "Industrial stainless steel tank",
+        "auteur": "mounaim.elkouissi",
+        "profil": "https://sketchfab.com/mounaim.elkouissi",
+        "licence": "CC Attribution",
+        "url": "https://sketchfab.com/3d-models/industrial-stainless-steel-tank-0b112289d2694836abe8cea6a2ba4ed3",
+        "faces": 497846,
+        "remarque": "Modèle généré par IA (Rodin) : silhouette juste, détails approximatifs."
+      },
+      "modele_3d": null,
+      "motif": "Modèle généré par IA essayé puis écarté le 21/12/2026 : surfaces grossières, moins fidèles que la géométrie procédurale. Pour le réactiver, renommer « modele_3d_ecarte » en « modele_3d »."
+    },
+    {
+      "objets": [
+        "Z6-RES-01"
+      ],
+      "role": "Résistance de chauffe",
+      "reference": {
+        "fabricant": "Thermon / Tempco (pratique générale)",
+        "modele": "Thermoplongeur",
+        "notice": "https://content.thermon.com/pdf/Caloritech/Operations_Manuals/THS_EX_Increased_Safety_Manual.pdf"
+      },
+      "donnees_constructeur": {
+        "limiteur": "Limiteur haute température à réarmement manuel, distinct du thermostat (le thermostat n'est pas une sécurité)",
+        "niveau": "Contrôle de niveau obligatoire : éléments toujours immergés",
+        "plage_limiteur_courante": "100 à 240 °F (38 à 116 °C), réglable"
+      },
+      "comparaison_sasi": "SASI : 50–150 / 165 / 180 °C et action « vérifier le niveau, couper la chauffe » : cohérent avec les notices.",
+      "modele_3d": null,
+      "motif": "Résistance noyée dans la cuve : invisible, géométrie procédurale conservée."
+    },
+    {
+      "objets": [
+        "Z6-PCI-01"
+      ],
+      "role": "Pompe de circulation NEP",
+      "reference": {
+        "fabricant": "Grundfos",
+        "modele": "CRN (multicellulaire verticale)",
+        "notice": "https://api.grundfos.com/literature/Grundfosliterature-6014742.pdf",
+        "cao": "https://www.grundfos.com/au/support/how-to-guides/how-to-find-cad-drawings"
+      },
+      "donnees_constructeur": {
+        "temperature_liquide": "−30 ou −20 °C à +120 °C selon la taille",
+        "garniture_HQQE": "−40 à +120 °C",
+        "moteur": "service continu à 40 °C d'ambiance au plus ; au-delà, consulter Grundfos"
+      },
+      "comparaison_sasi": "SASI : 10–90 / 100 / 115 °C. L'urgence à 115 °C reste sous la limite constructeur de 120 °C : cohérent.",
+      "modele_3d": {
+        "source": "sketchfab",
+        "uid": "a49b7e1567714040826fc6a24c4e8a7d",
+        "titre": "CENTRIFUGAL PUMP | BOMBA CENTRÍFUGA",
+        "auteur": "ENGIPROS",
+        "profil": "https://sketchfab.com/engipros",
+        "licence": "CC Attribution",
+        "url": "https://sketchfab.com/3d-models/centrifugal-pump-bomba-centrifuga-a49b7e1567714040826fc6a24c4e8a7d",
+        "faces": 125216
+      },
+      "ajustement": "gabarit"
+    },
+    {
+      "objets": [
+        "Z7-CMP-01"
+      ],
+      "role": "Compresseur (CO2)",
+      "reference": {
+        "fabricant": "Atlas Copco",
+        "modele": "GA (vis lubrifiée)",
+        "notice": "https://www.scribd.com/document/629886725/Instruction-Book-GA30"
+      },
+      "donnees_constructeur": {
+        "protection": "Avertissement puis arrêt sur température de sortie d'élément, seuils programmables dans l'Elektronikon",
+        "consigne_numerique": "Propre à chaque modèle : à relever dans le livret d'instructions du numéro de série"
+      },
+      "comparaison_sasi": "SASI : 30–40 / 95 / 110 °C (document terrain : seuil 95 °C).",
+      "modele_3d": null,
+      "motif": "Les modèles libres trouvés sont des compresseurs à piston d'atelier : géométrie procédurale conservée."
+    },
+    {
+      "objets": [
+        "CAM-Z1-BOITIER",
+        "CAM-Z2-BOITIER",
+        "CAM-Z3-BOITIER",
+        "CAM-Z4-BOITIER",
+        "CAM-Z5-BOITIER",
+        "CAM-Z6-BOITIER",
+        "CAM-Z7-BOITIER"
+      ],
+      "role": "Caméra thermique",
+      "reference": {
+        "fabricant": "Teledyne FLIR",
+        "modele": "A70 (Smart Sensor / Image Streaming)",
+        "notice": "https://www.flir.com/en-eu/products/a50_a70-smart-sensor/",
+        "fiche": "https://www.tester.co.uk/files/get/download/id/10397/flir-a50-a70-smart-sensor-thermal-imaging-solutions-datasheet.pdf",
+        "cao": "https://flir.com/support-center/instruments2/where-can-i-find-camera-drawings-in-3d"
+      },
+      "donnees_constructeur": {
+        "dimensions": "107 × 67 × 57 mm, 519 g sans plaque de refroidissement",
+        "protection": "IP66",
+        "plages_objet": "−20 à 175 °C et 175 à 1 000 °C",
+        "objectifs": "29° × 22°, 51° × 39°, 95° × 74°",
+        "ambiance_de_fonctionnement": "−20 à 50 °C ; plaque de refroidissement inférieure nécessaire au-delà de 40 °C"
+      },
+      "comparaison_sasi": "Les plages de mesure couvrent tous les seuils SASI. Point d'attention : la caméra de la chaufferie (CAM-Z4) dépassera 40 °C d'ambiance à Douala : prévoir la plaque de refroidissement.",
+      "modele_3d": {
+        "source": "procedural",
+        "type": "flir_a70"
+      },
+      "ajustement": "cotes",
+      "cotes_mm": [
+        107,
+        67,
+        57
+      ]
+    },
+    {
+      "objets": [
+        "Z1-LEL-01",
+        "Z2-LEL-01",
+        "Z4-LEL-01"
+      ],
+      "role": "Détecteur de gaz inflammable (LIE)",
+      "reference": {
+        "fabricant": "Dräger",
+        "modele": "Polytron 8700 IR (334 méthane, 340 propane)",
+        "notice": "https://www.draeger.com/en_uk/Products/Polytron-8700",
+        "reglage_alarmes": "https://www.manualslib.de/manual/946373/Dr%C3%A4ger-Polytron-8100.html?page=21"
+      },
+      "donnees_constructeur": {
+        "plage": "0 à 100 % LIE ou 0 à 100 % vol.",
+        "capteur": "Infrarouge PIR 7000, boîtier antidéflagrant « d », IP65/66/67, réponse 4 s",
+        "sortie": "4–20 mA HART, relais en option",
+        "alarmes": "A1 et A2 réglables avec hystérésis ; exemple de la notice : 40 % LIE, hystérésis 3 %"
+      },
+      "comparaison_sasi": "Confirme l'erreur du document terrain : 5 et 15 % vol. sont les limites d'explosivité du méthane, pas des valeurs normales. Seuils usuels : 20 % LIE (A1) et 40 % LIE (A2).",
+      "modele_3d": {
+        "source": "sketchfab",
+        "uid": "d5cdc80c35d5494cbc9fd10a27ad7a4b",
+        "titre": "H2S Gas Detector",
+        "auteur": "Mclarkie",
+        "profil": "https://sketchfab.com/Mclarkie",
+        "licence": "CC Attribution",
+        "url": "https://sketchfab.com/3d-models/h2s-gas-detector-d5cdc80c35d5494cbc9fd10a27ad7a4b",
+        "faces": 15364
+      },
+      "ajustement": "sommet",
+      "hauteur_appareil_m": 0.3,
+      "remarque_cotes": "Hauteur de l'appareil estimée : les dimensions Dräger n'ont pas été trouvées."
+    },
+    {
+      "objets": [
+        "Z3-NH3-01"
+      ],
+      "role": "Détecteur d'ammoniac",
+      "reference": {
+        "fabricant": "Dräger",
+        "modele": "Polytron 8100 EC (capteur NH3)",
+        "notice": "https://www.draeger.com/en_uk/Products/Draeger-Polytron-8100"
+      },
+      "donnees_constructeur": {
+        "alarmes": "A1 et A2 réglables avec hystérésis ; valeurs par défaut non publiées"
+      },
+      "comparaison_sasi": "Document terrain : < 25 ppm, seuil 25–35 ppm, soit les valeurs limites d'exposition sur 8 h et sur 15 min de l'ammoniac.",
+      "modele_3d": {
+        "source": "sketchfab",
+        "uid": "d5cdc80c35d5494cbc9fd10a27ad7a4b",
+        "titre": "H2S Gas Detector",
+        "auteur": "Mclarkie",
+        "profil": "https://sketchfab.com/Mclarkie",
+        "licence": "CC Attribution",
+        "url": "https://sketchfab.com/3d-models/h2s-gas-detector-d5cdc80c35d5494cbc9fd10a27ad7a4b",
+        "faces": 15364
+      },
+      "ajustement": "sommet",
+      "hauteur_appareil_m": 0.3
+    },
+    {
+      "objets": [
+        "Z3-CO2-01",
+        "Z7-CO2-01"
+      ],
+      "role": "Détecteur de CO2",
+      "reference": {
+        "fabricant": "Dräger",
+        "modele": "Polytron 8720 (CO2, infrarouge)",
+        "notice": "https://fr.slideshare.net/TerryMcDonald2/drager-polytron-8720-fixed-gas-detector-spec-sheet"
+      },
+      "donnees_constructeur": {
+        "plage": "ppm ou % vol., réglable par l'utilisateur"
+      },
+      "comparaison_sasi": "Le Polytron 8310 IR, parfois cité, mesure les gaz inflammables et non le CO2.",
+      "modele_3d": {
+        "source": "sketchfab",
+        "uid": "d5cdc80c35d5494cbc9fd10a27ad7a4b",
+        "titre": "H2S Gas Detector",
+        "auteur": "Mclarkie",
+        "profil": "https://sketchfab.com/Mclarkie",
+        "licence": "CC Attribution",
+        "url": "https://sketchfab.com/3d-models/h2s-gas-detector-d5cdc80c35d5494cbc9fd10a27ad7a4b",
+        "faces": 15364
+      },
+      "ajustement": "sommet",
+      "hauteur_appareil_m": 0.3
+    },
+    {
+      "objets": [
+        "SASI-SIRENE-01",
+        "SASI-SIRENE-02",
+        "SASI-SIRENE-03",
+        "SASI-SIRENE-04"
+      ],
+      "role": "Sirène et feu à éclats",
+      "reference": {
+        "fabricant": "Pfannenberg",
+        "modele": "PA X 20-10 / PA X 20-15",
+        "notice": "https://www.pfannenberg.com/en/signaling-technologies/combined-signaling/pa-x-20-10-pa-x-20-15/",
+        "cao": "https://www.pfannenberg.com/it/service-e-supporto/software-e-dati/multi-cad-data-for-signaling-devices/"
+      },
+      "donnees_constructeur": {
+        "dimensions": "214 × 170 × 181 mm (l × h × p)",
+        "niveau_sonore": "120 dB(A) nominal, réduction jusqu'à −12 dB par potentiomètre"
+      },
+      "comparaison_sasi": "Sans objet (organe de sortie).",
+      "modele_3d": {
+        "source": "sketchfab",
+        "uid": "1ab1e118f6d4403da8ad9d0b29d9c629",
+        "titre": "FIRE ALARM HORN AND LIGHT",
+        "auteur": "YouniqueĪdeaStudio",
+        "profil": "https://sketchfab.com/sinnervoncrawsz",
+        "licence": "CC Attribution",
+        "url": "https://sketchfab.com/3d-models/fire-alarm-horn-and-light-1ab1e118f6d4403da8ad9d0b29d9c629",
+        "faces": 28098
+      },
+      "ajustement": "sommet",
+      "cotes_mm": [
+        214,
+        181,
+        170
+      ]
+    }
+  ]
+}

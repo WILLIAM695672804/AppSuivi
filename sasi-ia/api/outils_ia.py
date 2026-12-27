@@ -143,9 +143,13 @@ class Outils:
         alertes = [a for a in self.registre.liste_alertes() if a.get("etat") != "cloturee"]
         return {
             "site": self.site.nom,
-            "equipements": {e: {"nom": self.site.nom_equipement(e),
-                                "niveau": self.registre.niveaux.get(e, "normal")}
-                            for e in self.site.liste()},
+            # seulement les équipements hors du normal : la liste complète pesait
+            # 500 tokens, soit huit secondes de lecture pour le LLM du poste
+            "equipements_hors_normal": {e: {"nom": self.site.nom_equipement(e), "niveau": n}
+                                        for e in self.site.liste()
+                                        if (n := self.registre.niveaux.get(e, "normal")) != "normal"},
+            "equipements_au_niveau_normal": sum(self.registre.niveaux.get(e, "normal") == "normal"
+                                                for e in self.site.liste()),
             "alertes_en_cours": [{"id": a["id"], "equipement": a["equipement"],
                                   "nom": self.site.nom_equipement(a["equipement"])
                                   if a["equipement"] in self.site.equipements else a["equipement"],

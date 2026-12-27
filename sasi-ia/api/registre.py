@@ -61,6 +61,18 @@ class Registre:
         self.risques = {}
         self.historique_risque = defaultdict(lambda: deque(maxlen=1440))
 
+    def reinitialiser(self):
+        """Remise à zéro des essais. Les suspensions, copie du service des alertes, restent."""
+        self.niveaux = {equipement: "normal" for equipement in self.site.liste()}
+        self.alertes = {}
+        self.techniques = []
+        self.moteur_local = MoteurAlertes()
+        self.series = defaultdict(lambda: deque(maxlen=POINTS_PAR_EQUIPEMENT))
+        self.images = {}
+        self.inondation = None
+        self.risques = {}
+        self.historique_risque = defaultdict(lambda: deque(maxlen=1440))
+
     # ---------- réception ----------
     def appliquer(self, sujet, charge_utile):
         """Range un message reçu. Renvoie ce qu'il faut envoyer aux écrans, ou None."""

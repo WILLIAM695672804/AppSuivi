@@ -83,13 +83,95 @@ def serveur(chemin, corps=None, delai=40):
         "Authorization": f"Bearer {JETON}", "X-Sasi-Modele": MODELE})
 
 
-def llm(messages, outils):
+def llm(messages, outils, sur_texte=None):
+    """Un tour du LLM. Avec « sur_texte », la réponse arrive en flux, token par
+    token (stream) : sur_texte(texte_cumulé) est appelé à chaque morceau, et les
+    appels d'outils sont recomposés à partir de leurs fragments."""
     corps = {"model": MODELE, "messages": messages, "temperature": 0.2, "max_tokens": 900,
              "tools": [{"type": "function", "function": o} for o in outils],
              "tool_choice": "auto",
              # Qwen3.5 « réfléchit » à voix haute par défaut : inutile et lent ici
              "chat_template_kwargs": {"enable_thinking": False}}
-    return _requete(f"{LLM_URL}/v1/chat/completions", corps, delai=300)
+    if sur_texte is None:
+        return _requete(f"{LLM_URL}/v1/chat/completions", corps, delai=300)
+    requete = urllib.request.Request(f"{LLM_URL}/v1/chat/completions",
+                                     data=json.dumps({**corps, "stream": True}).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(requete, timeout=300) as reponse:
+        return lire_flux((ligne.decode("utf-8", errors="replace") for ligne in reponse), sur_texte)
+
+
+def lire_flux(lignes, sur_texte):
+    """Recompose un message à partir d'un flux SSE compatible OpenAI (llama.cpp)."""
+    texte, appels = "", {}
+    for ligne in lignes:
+        ligne = ligne.strip()
+        if not ligne.startswith("data:"):
+            continue
+        donnees = ligne[5:].strip()
+        if donnees == "[DONE]":
+            break
+        try:
+            delta = json.loads(donnees)["choices"][0].get("delta") or {}
+        except (ValueError, KeyError, IndexError):
+            continue
+        if delta.get("content"):
+            texte += delta["content"]
+            visible = re.sub(r"<think>.*?(</think>|$)", "", texte, flags=re.S).lstrip()
+            sur_texte(visible)
+        for fragment in delta.get("tool_calls") or []:
+            appel = appels.setdefault(fragment.get("index", 0),
+                                      {"id": "", "type": "function",
+                                       "function": {"name": "", "arguments": ""}})
+            appel["id"] = fragment.get("id") or appel["id"]
+            fonction = fragment.get("function") or {}
+            appel["function"]["name"] += fonction.get("name") or ""
+            appel["function"]["arguments"] += fonction.get("arguments") or ""
+    message = {"role": "assistant", "content": texte}
+    if appels:
+        message["tool_calls"] = [appels[i] for i in sorted(appels)]
+    return {"choices": [{"message": message}]}
+
+
+LIBELLES_OUTILS = {
+    "etat_du_site": "Consultation de l'état du site…",
+    "fiche_equipement": "Consultation de la fiche de l'équipement…",
+    "mesures_recentes": "Lecture des mesures récentes…",
+    "fiche_alerte": "Lecture de la fiche d'alerte…",
+    "historique": "Recherche dans l'historique des alertes et des bons…",
+    "decisions_de_l_ia": "Lecture de la boîte noire…",
+    "rechercher_documents": "Recherche dans les documents du site…",
+}
+
+
+class Rapporteur:
+    """Envoie au serveur le texte en cours et l'étape, quatre fois par seconde au plus :
+    assez pour un affichage mot à mot, sans noyer le serveur de requêtes."""
+
+    PERIODE_S = 0.25
+
+    def __init__(self, message_id):
+        self.message_id = message_id
+        self.dernier_envoi = 0.0
+        self.texte = ""
+        self.etape = None
+
+    def _envoyer(self):
+        try:
+            serveur("/api/relais/morceau", {"message": self.message_id, "texte": self.texte,
+                                            "etape": self.etape}, delai=10)
+        except (urllib.error.URLError, OSError, ValueError):
+            pass                            # le texte complet partira à la fin de toute façon
+        self.dernier_envoi = time.monotonic()
+
+    def texte_partiel(self, texte):
+        self.texte = texte
+        if time.monotonic() - self.dernier_envoi >= self.PERIODE_S:
+            self._envoyer()
+
+    def etape_en_cours(self, etape):
+        self.etape, self.texte = etape, ""
+        self._envoyer()
 
 
 # ---------------------------------------------------------------- contrôle des chiffres
@@ -134,20 +216,26 @@ def renvois_valides(texte, nombre_sources):
 
 
 # ---------------------------------------------------------------- une question
-def traiter(travail, outils):
+def traiter(travail, outils, rapport=None):
     site = travail.get("site", {}).get("nom", "SASI")
     messages = [{"role": "system", "content": CONSIGNES.format(site=site, absent=JE_NE_TROUVE_PAS)}]
-    contexte = travail.get("contexte") or {}
-    if contexte:
-        messages.append({"role": "system", "content": "Contexte fixé par l'utilisateur : "
-                         + json.dumps(contexte, ensure_ascii=False)})
     for message in travail["historique"]:
         messages.append({"role": "user" if message["role"] == "utilisateur" else "assistant",
                          "content": message["texte"]})
+    # Le contexte va dans la question, pas dans les consignes : celles-ci restent
+    # identiques d'une question à l'autre, et le LLM les garde en mémoire.
+    contexte = travail.get("contexte") or {}
+    if contexte and messages[-1]["role"] == "user":
+        messages[-1]["content"] = ("(Contexte fixé par l'utilisateur : "
+                                   + json.dumps(contexte, ensure_ascii=False) + ")\n"
+                                   + messages[-1]["content"])
 
     sources, preuves = [], []
     for _ in range(TOURS_MAX):
-        choix = llm(messages, outils)["choices"][0]["message"]
+        if rapport is not None:
+            choix = llm(messages, outils, sur_texte=rapport.texte_partiel)["choices"][0]["message"]
+        else:
+            choix = llm(messages, outils)["choices"][0]["message"]
         appels = choix.get("tool_calls") or []
         if not appels:
             texte = re.sub(r"<think>.*?</think>", "", choix.get("content") or "", flags=re.S).strip()
@@ -161,6 +249,9 @@ def traiter(travail, outils):
                 arguments = json.loads(fonction.get("arguments") or "{}")
             except ValueError:
                 arguments = {}
+            if rapport is not None:
+                rapport.etape_en_cours(LIBELLES_OUTILS.get(fonction.get("name"),
+                                                           "Consultation des données du site…"))
             resultat = serveur("/api/relais/outil", {"nom": fonction.get("name"),
                                                      "arguments": arguments})
             print(f"  outil {fonction.get('name')}({json.dumps(arguments, ensure_ascii=False)})"
@@ -181,10 +272,133 @@ def traiter(travail, outils):
             "Reformulez la question, ou utilisez la recherche documentaire."), sources, []
 
 
+def prechauffer(outils, site):
+    """Fait lire une fois au LLM les consignes et la description des outils : il les
+    garde en mémoire (cache du préfixe), et la première vraie question n'attend
+    plus les vingt-cinq secondes de cette lecture."""
+    debut = time.time()
+    try:
+        corps = {"model": MODELE, "max_tokens": 1, "temperature": 0,
+                 "messages": [{"role": "system", "content": CONSIGNES.format(
+                     site=site, absent=JE_NE_TROUVE_PAS)},
+                     {"role": "user", "content": "Bonjour"}],
+                 "tools": [{"type": "function", "function": o} for o in outils],
+                 "chat_template_kwargs": {"enable_thinking": False}}
+        _requete(f"{LLM_URL}/v1/chat/completions", corps, delai=300)
+        print(f"LLM préchauffé en {time.time() - debut:.0f} s.", flush=True)
+    except (urllib.error.URLError, OSError, ValueError) as souci:
+        print(f"Préchauffage impossible ({souci}) : la première réponse sera lente.", flush=True)
+
+
+# ---------------------------------------------------------------- scénarios du banc d'essai
+CONSIGNES_SCENARIO = """Tu rédiges un scénario de panne pour le banc d'essai de SASI, sur le site {site}.
+Le jumeau numérique jouera ce scénario ; SASI devra détecter la panne, et son analyse sera
+comparée à ta solution de référence.
+
+Règles :
+1. Choisis uniquement des équipements de la liste, et pour chacun une panne de ses
+   « pannes_possibles ». N'invente aucun équipement.
+2. Une à trois pannes. « debut_min » et « duree_min » comptent depuis le début du scénario.
+3. La gravité (legere, moyenne, severe) remplace l'intensité : le banc calcule lui-même
+   la chaleur ajoutée. N'écris aucune température.
+4. La cause de référence explique le mécanisme physique, en une ou deux phrases. Les
+   actions sont concrètes et ordonnées. Les fausses pistes décrivent ce qui pourrait
+   tromper un technicien (démarrage, ambiance, équipement voisin).
+5. Rédige en français, sans détour.
+
+Équipements (id, nom, zone, plage normale en °C, pannes possibles) :
+{equipements}
+
+Types de panne : {types}"""
+
+
+def schema_scenario(travail):
+    """Schéma JSON imposé au LLM : il ne peut nommer qu'un équipement et un type existants."""
+    ids = [e["id"] for e in travail["equipements"]]
+    texte = {"type": "string"}
+    return {
+        "type": "object", "additionalProperties": False,
+        "required": ["titre", "resume", "duree_min", "pannes", "solution"],
+        "properties": {
+            "titre": texte, "resume": texte,
+            "duree_min": {"type": "integer", "minimum": 60, "maximum": 600},
+            "pannes": {"type": "array", "minItems": 1, "maxItems": 3, "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["equipement", "type", "debut_min", "duree_min", "gravite",
+                             "description"],
+                "properties": {
+                    "equipement": {"type": "string", "enum": ids},
+                    "type": {"type": "string", "enum": sorted(travail["types"])},
+                    "debut_min": {"type": "integer", "minimum": 10, "maximum": 540},
+                    "duree_min": {"type": "integer", "minimum": 10, "maximum": 480},
+                    "gravite": {"type": "string", "enum": travail["gravites"]},
+                    "description": texte}}},
+            "solution": {"type": "object", "additionalProperties": False,
+                         "required": ["cause", "actions", "fausses_pistes"],
+                         "properties": {
+                             "cause": texte,
+                             "actions": {"type": "array", "minItems": 1, "maxItems": 6,
+                                         "items": texte},
+                             "fausses_pistes": {"type": "array", "maxItems": 4,
+                                                "items": texte}}}},
+    }
+
+
+def rediger_scenario(travail):
+    """Un scénario rédigé d'un seul tour, en JSON contraint par le schéma (grammaire de
+    llama.cpp). Le banc le contrôle ensuite et en calcule la physique."""
+    equipements = "\n".join(
+        f"- {e['id']} | {e['nom']} | zone {e['zone']} | {e['plage'][0]}–{e['plage'][1]} °C | "
+        f"{', '.join(e['pannes_possibles'])}" for e in travail["equipements"])
+    types = "; ".join(f"{k} = {v}" for k, v in travail["types"].items())
+    consigne = travail.get("consigne") or ("Invente un scénario réaliste et instructif, "
+                                           "sur l'équipement de ton choix.")
+    corps = {"model": MODELE, "temperature": 0.6, "max_tokens": 1400,
+             "messages": [{"role": "system", "content": CONSIGNES_SCENARIO.format(
+                 site=travail["site"]["nom"], equipements=equipements, types=types)},
+                 {"role": "user", "content": consigne}],
+             "response_format": {"type": "json_schema", "json_schema": {
+                 "name": "scenario", "schema": schema_scenario(travail)}},
+             "chat_template_kwargs": {"enable_thinking": False}}
+    reponse = _requete(f"{LLM_URL}/v1/chat/completions", corps, delai=300)
+    texte = reponse["choices"][0]["message"].get("content") or ""
+    texte = re.sub(r"<think>.*?</think>", "", texte, flags=re.S).strip()
+    return json.loads(texte)
+
+
+def traiter_scenario(travail):
+    debut = time.time()
+    try:
+        corps = {"id": travail["id"], "intention": rediger_scenario(travail)}
+    except (urllib.error.URLError, OSError, KeyError, ValueError) as souci:
+        corps = {"id": travail["id"], "erreur": f"rédaction impossible ({type(souci).__name__})"}
+    try:
+        retour = serveur("/api/relais/scenario", corps)
+        print(f"{travail['id']} : scénario {retour.get('statut')} en {time.time() - debut:.0f} s"
+              + (f" — {'; '.join(retour.get('erreurs') or [])}" if retour.get("erreurs") else ""),
+              flush=True)
+    except (urllib.error.URLError, OSError, ValueError) as souci:
+        print(f"Scénario non transmis : {souci}", flush=True)
+
+
 def boucle():
     if not JETON:
         sys.exit("SASI_RELAIS_JETON manquant : il doit être identique à celui du serveur.")
-    outils = serveur("/api/relais/outils")
+    attente = 2
+    while True:                         # le serveur peut démarrer après le relais
+        try:
+            outils = serveur("/api/relais/outils")
+            break
+        except (urllib.error.URLError, OSError, ValueError) as souci:
+            print(f"Serveur injoignable au démarrage ({souci}) : nouvel essai dans {attente} s",
+                  flush=True)
+            time.sleep(attente)
+            attente = min(attente * 2, 60)
+    try:
+        nom_site = serveur("/api/relais/site")["nom"]
+    except (urllib.error.URLError, OSError, ValueError, KeyError):
+        nom_site = "SASI"
+    prechauffer(outils, nom_site)
     print(f"Relais prêt : {SERVEUR} ↔ {LLM_URL} ({MODELE}), {len(outils)} outils.", flush=True)
     attente = 2
     while True:
@@ -198,9 +412,14 @@ def boucle():
             continue
         if not travail:
             continue
+        if travail.get("type") == "scenario":
+            traiter_scenario(travail)
+            continue
         debut = time.time()
         try:
-            texte, sources, douteux = traiter(travail, outils)
+            rapport = Rapporteur(travail["message"])
+            rapport.etape_en_cours("Lecture de la question…")
+            texte, sources, douteux = traiter(travail, outils, rapport)
             if douteux:
                 texte += ("\n\nAttention : ces nombres ne figurent pas dans les données "
                           f"consultées : {', '.join(douteux)}. Vérifiez-les.")

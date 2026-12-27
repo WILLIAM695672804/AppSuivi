@@ -80,7 +80,8 @@ LLM_URL="http://127.0.0.1:$PORT_LLM" PYTHONUNBUFFERED=1 setsid "$RACINE/venv/bin
 echo $! >"$JOURNAUX/relais.pid"
 sleep 3
 if kill -0 "$(cat "$JOURNAUX/relais.pid")" 2>/dev/null; then
-  echo "  ✓ $(tail -n 1 "$JOURNAUX/relais.log")"
+  echo "  ✓ $(grep -m1 "Relais prêt" "$JOURNAUX/relais.log" || echo "relais démarré")"
+  echo "    préchauffage du LLM en cours (20 s environ) : la première réponse n'attendra pas"
 else
   tail -n 10 "$JOURNAUX/relais.log"; exit 1
 fi

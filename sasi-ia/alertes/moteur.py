@@ -126,6 +126,19 @@ class MoteurAlertes:
         self.numero_inondation = count(1)
         self.supprimees = []      # alertes retenues pendant une suspension
 
+    def reinitialiser_alertes(self, premier_numero=1):
+        """Remise à zéro des essais : alertes et inondations effacées, numérotation
+        reprise à A-0001. Les suspensions en cours (permis de feu, maintenance) restent."""
+        self.numero = count(premier_numero)
+        self.ouvertes = {}
+        self.historique = []
+        self.dernier_sms = {}
+        self.creations = deque()
+        self.inondation = None
+        self.inondations = []
+        self.numero_inondation = count(1)
+        self.supprimees = []
+
     # ---------- cycle de vie ----------
     def signaler(self, equipement, niveau, secondes, explication=None,
                  seuil_fixe_depasse=False):

@@ -86,6 +86,7 @@ def _importer_paho():
         pass
     candidats = sorted((RACINE / "venv" / "lib").glob("python3*/site-packages"))   # Linux
     candidats.append(RACINE / "venv" / "Lib" / "site-packages")                   # Windows
+    candidats.append(RACINE / "bibliotheques")                  # paquet autonome du jumeau
     for dossier in candidats:
         if (dossier / "paho").is_dir():
             sys.path.append(str(dossier))
@@ -364,6 +365,11 @@ class Session:
         if self.client is None:
             return None                        # prévisualisation : pas de bilan
         try:
+            # fin du scénario : le service des alertes rétablit les SMS
+            self.publier(f"sasi/{self.site.identifiant}/jumeau/horloge", {
+                "site": self.site.identifiant, "mode": "reel", "facteur": 1,
+                "scenario": None, "fin_essai": self.fiche["id"]})
+            time.sleep(0.2)
             self.client.loop_stop()
             self.client.disconnect()
         except Exception:                      # liaison déjà rompue : rien à fermer
@@ -402,10 +408,11 @@ def arreter_session():
 
 
 # ---------------------------------------------------------------- opérateurs
-class SASI_OT_lancer(bpy.types.Operator):
-    bl_idname = "sasi.lancer"
-    bl_label = "Lancer le scénario"
-    bl_description = "Publie le scénario sur MQTT et écoute la réponse de SASI"
+class _LancementCommun:
+    """Tronc commun de « Lancer » et « Prévisualiser ». Il n'est PAS déclaré à
+    Blender : faire hériter un opérateur d'un autre opérateur déjà déclaré fait
+    perdre à Blender 5 le lien avec la classe parente (« unable to get Python
+    class for RNA struct 'SASI_OT_lancer' »), et « Lancer » ne fait plus rien."""
     hors_ligne = False
 
     def execute(self, context):
@@ -437,7 +444,14 @@ class SASI_OT_lancer(bpy.types.Operator):
         return {"FINISHED"}
 
 
-class SASI_OT_previsualiser(SASI_OT_lancer):
+class SASI_OT_lancer(_LancementCommun, bpy.types.Operator):
+    bl_idname = "sasi.lancer"
+    bl_label = "Lancer le scénario"
+    bl_description = "Publie le scénario sur MQTT et écoute la réponse de SASI"
+    hors_ligne = False
+
+
+class SASI_OT_previsualiser(_LancementCommun, bpy.types.Operator):
     bl_idname = "sasi.previsualiser"
     bl_label = "Prévisualiser sans SASI"
     bl_description = "Déroule le scénario et ses animations sans rien publier"
@@ -658,7 +672,8 @@ def register():
     scene.sasi_scenario = bpy.props.EnumProperty(name="Scénario", items=elements_scenarios)
     scene.sasi_serveur = bpy.props.StringProperty(
         name="Serveur", default=os.environ.get("SASI_MQTT", "localhost"))
-    scene.sasi_port = bpy.props.IntProperty(name="Port", default=1883, min=1, max=65535)
+    scene.sasi_port = bpy.props.IntProperty(name="Port", min=1, max=65535,
+                                            default=int(os.environ.get("SASI_MQTT_PORT", "1883")))
     scene.sasi_facteur = bpy.props.IntProperty(name="Accélération", default=0, min=0, max=3600)
     scene.sasi_point_de_vue = bpy.props.EnumProperty(name="Point de vue", items=points_de_vue)
     scene.sasi_vue_thermique = bpy.props.BoolProperty(

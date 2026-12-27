@@ -13,6 +13,11 @@ import { octets, quand, useChargement } from './commun.js';
 /** Ce qui demande une action, du plus grave au moins grave. */
 function points(vue) {
   const liste = [];
+  if (vue.double_authentification_active === false) {
+    liste.push({ titre: 'Double authentification suspendue', section: 'reglages',
+      texte: 'SASI_DOUBLE_AUTH=0 sur ce serveur : les comptes privilégiés se connectent avec '
+        + 'leur seule phrase de passe. Acceptable en essai, jamais en production.' });
+  }
   if (!vue.journal.intact) {
     liste.push({ titre: 'Journal d’audit altéré', section: 'audit',
       texte: `Rupture à l’entrée ${vue.journal.rupture?.n} : ${vue.journal.rupture?.motif}. `

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 import Panneau from '../composants/Panneau.jsx';
 import QuestionsIA from '../composants/QuestionsIA.jsx';
@@ -7,6 +7,31 @@ import { depuis } from '../services/format.js';
 import {
   AlertCard, EmptyState, LevelBadge, NIVEAUX, StatCard, StatusBanner, LEVEL_LABEL,
 } from '../systeme.js';
+
+/** Essai du banc ou présentation Blender en cours : personne ne confond avec le réel. */
+function BandeauEssai({ aller }) {
+  const D = useDonnees();
+  const [mode, setMode] = useState(null);
+  useEffect(() => {
+    if (D.mode !== 'serveur' || !D.modeEssai) return undefined;
+    let vivant = true;
+    const lire = () => D.modeEssai().then((m) => vivant && setMode(m)).catch(() => {});
+    lire();
+    const minuteur = setInterval(lire, 10000);
+    return () => { vivant = false; clearInterval(minuteur); };
+  }, [D]);
+  if (!mode?.en_direct) return null;
+  const blender = mode.mode === 'blender';
+  return (
+    <StatusBanner kind="demonstration"
+      title={blender ? 'Présentation : mesures du jumeau Blender' : 'Banc d’essai : scénario en cours'}
+      actionLabel={blender ? undefined : 'Suivre l’essai'}
+      onAction={blender ? undefined : () => aller('banc')}>
+      {mode.scenario ? `« ${mode.scenario} ». ` : ''}Les mesures affichées sont simulées ;
+      {' '}SMS et WhatsApp sont retenus.
+    </StatusBanner>
+  );
+}
 
 export default function TableauDeBord({ aller }) {
   const D = useDonnees();
@@ -17,6 +42,7 @@ export default function TableauDeBord({ aller }) {
 
   return (
     <div className="ecran">
+      <BandeauEssai aller={aller} />
       {D.alerteTechnique && (
         <StatusBanner
           kind="technique"

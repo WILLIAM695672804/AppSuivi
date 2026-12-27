@@ -19,6 +19,12 @@ SUJET_COMMANDES = "sasi/{site}/commandes"
 SUJET_ALERTES = "sasi/{site}/alertes"
 SUJET_ETATS = "sasi/{site}/niveaux"
 SUJET_SUSPENSIONS = "sasi/{site}/suspensions"
+SUJET_HORLOGE = "sasi/{site}/jumeau/horloge"
+SUJET_REINITIALISER = "sasi/{site}/interne/reinitialiser"
+# Un scénario du jumeau (banc d'essai, Blender) annonce son nom par l'horloge :
+# tant qu'il dure, aucun SMS ni WhatsApp ne part, ils sont écrits au journal.
+# Sans annonce de fin (Blender fermé brutalement), les envois reprennent seuls.
+DUREE_MAX_ESSAI_S = 8 * 3600
 PERIODE_CONTROLE_S = 30
 
 
@@ -30,11 +36,49 @@ class ServiceAlertes:
         self.publier = publier or (lambda sujet, message: None)
         self.depot = depot
         # envoyer_sms(destinataire_logique, texte, alerte=…, zone=…) ; voir alertes/expedition.py
-        self.envoyer_sms = envoyer_sms or (lambda destinataire, texte, **_: True)
+        self._expedier = envoyer_sms or (lambda destinataire, texte, **_: True)
+        self.envoyer_sms = self._envoyer_ou_retenir
+        self.essai = None                 # {"scenario", "jusqu_a"} pendant un scénario du jumeau
         self.niveaux = {equipement: "normal" for equipement in site.liste()}
         # Ce que les équipes constatent redescend vers l'IA : une alerte clôturée
         # « non justifiée » devient une période de fonctionnement normal à apprendre.
         self.retours = registre_retours if registre_retours is not None else retours.Registre(site)
+
+    def reinitialiser(self):
+        """Remise à zéro des essais, commandée depuis l'administration."""
+        self.moteur.reinitialiser_alertes()
+        self.niveaux = {equipement: "normal" for equipement in self.site.liste()}
+        self.essai = None
+        self.publier(SUJET_ETATS.format(site=self.site.identifiant),
+                     json.dumps({"niveaux": self.niveaux}))
+
+    def traiter_horloge(self, fiche, maintenant=None):
+        """Début ou fin d'un scénario du jumeau : les messages sont retenus entre les deux."""
+        maintenant = maintenant if maintenant is not None else time.time()
+        scenario = fiche.get("scenario") if isinstance(fiche, dict) else None
+        if scenario:
+            self.essai = {"scenario": str(scenario)[:64],
+                          "jusqu_a": maintenant + DUREE_MAX_ESSAI_S}
+            print(f"Scénario du jumeau « {scenario} » : SMS et WhatsApp retenus", flush=True)
+        elif self.essai:
+            print(f"Fin du scénario « {self.essai['scenario']} » : envois rétablis", flush=True)
+            self.essai = None
+
+    def _envoyer_ou_retenir(self, destinataire, texte, **details):
+        if self.essai and time.time() < self.essai["jusqu_a"]:
+            from alertes.expedition import JOURNAL_MESSAGES
+            ligne = (f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} [essai "
+                     f"{self.essai['scenario']}, non envoyé] {destinataire} : {texte}")
+            print(ligne, flush=True)
+            try:
+                JOURNAL_MESSAGES.parent.mkdir(parents=True, exist_ok=True)
+                with JOURNAL_MESSAGES.open("a", encoding="utf-8") as fichier:
+                    fichier.write(ligne + "\n")
+            except OSError:
+                pass
+            return True
+        self.essai = None
+        return self._expedier(destinataire, texte, **details)
 
     def traiter_niveau(self, fiche):
         """Reçoit un changement de niveau venant de l'IA."""
@@ -264,6 +308,8 @@ def principal():
     def a_la_connexion(client, donnees, drapeaux, code, proprietes=None):
         client.subscribe(SUJET_NIVEAUX.format(site=site.identifiant), qos=1)
         client.subscribe(SUJET_COMMANDES.format(site=site.identifiant), qos=1)
+        client.subscribe(SUJET_HORLOGE.format(site=site.identifiant), qos=1)
+        client.subscribe(SUJET_REINITIALISER.format(site=site.identifiant), qos=1)
         print(f"Service des alertes prêt — site {site.identifiant}, "
               f"serveur {messagerie.resume()}")
 
@@ -271,6 +317,13 @@ def principal():
         fiche = json.loads(message.payload)
         if message.topic.endswith("/commandes"):
             service.traiter_commande(fiche)
+        elif message.topic.endswith("/jumeau/horloge"):
+            service.traiter_horloge(fiche)
+        elif message.topic.endswith("/interne/reinitialiser"):
+            service.reinitialiser()
+            client.publish(f"sasi/{site.identifiant}/interne/reinitialise",
+                           json.dumps({"service": "alertes", "id": fiche.get("id")}), qos=1)
+            print("Remise à zéro des essais : alertes effacées, numérotation reprise", flush=True)
         else:
             service.traiter_niveau(fiche)
 

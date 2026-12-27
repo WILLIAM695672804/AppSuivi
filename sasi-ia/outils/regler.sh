@@ -115,6 +115,10 @@ ancienne() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n1; }
 AUDIT_CLE=$(ancienne AUDIT_CLE); [ -n "$AUDIT_CLE" ] || AUDIT_CLE=$(openssl rand -hex 32)
 SASI_RELAIS_JETON=$(ancienne SASI_RELAIS_JETON)
 [ -n "$SASI_RELAIS_JETON" ] || SASI_RELAIS_JETON=$(openssl rand -hex 32)
+# Passerelle du jumeau Blender (présentations) : même valeur dans
+# jumeau_blender/passerelle.env sur le poste qui présente.
+SASI_PASSERELLE_JETON=$(ancienne SASI_PASSERELLE_JETON)
+[ -n "$SASI_PASSERELLE_JETON" ] || SASI_PASSERELLE_JETON=$(openssl rand -hex 32)
 
 [ -f .env ] && cp -f .env .env.precedent
 
@@ -131,6 +135,7 @@ SASI_RELAIS_JETON=$(ancienne SASI_RELAIS_JETON)
     echo "PERIODE_PANNE_S=900"
     echo "AUDIT_CLE=$AUDIT_CLE"
     echo "SASI_RELAIS_JETON=$SASI_RELAIS_JETON"
+    echo "SASI_PASSERELLE_JETON=$SASI_PASSERELLE_JETON"
 } > .env
 chmod 600 .env
 
@@ -145,7 +150,7 @@ else
     exit 1
 fi
 
-sed 's/^\(MOT_DE_PASSE_BASE\|MQTT_MOT_DE_PASSE\|AUDIT_CLE\|SASI_RELAIS_JETON\)=.*/\1=…/' .env | sed 's/^/  /'
+sed 's/^\(MOT_DE_PASSE_BASE\|MQTT_MOT_DE_PASSE\|AUDIT_CLE\|SASI_RELAIS_JETON\|SASI_PASSERELLE_JETON\)=.*/\1=…/' .env | sed 's/^/  /'
 
 titre "Fichier .env écrit"
 if [ -n "$EMPREINTE" ]; then

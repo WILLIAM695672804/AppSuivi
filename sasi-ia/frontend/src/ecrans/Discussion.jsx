@@ -37,6 +37,25 @@ function lireCible(cible) {
   return cible ? { discussion: cible } : {};
 }
 
+/** Une source de la réponse : numéro, titre, extrait, lien vers l'écran concerné. */
+function Source({ source, choisie, aller }) {
+  return (
+    <div className={`ligne${choisie ? ' sel' : ''}`}>
+      <span className="ref">{source.n}</span>
+      <div className="corps">
+        <b>{source.titre}</b>
+        {source.extrait && <p className="sous">{source.extrait}</p>}
+        {source.lien && (
+          <button type="button" className="lien" onClick={() => {
+            const [ecran, cibleLien] = source.lien.replace(/^#/, '').split('/');
+            aller(ecran, cibleLien ? decodeURIComponent(cibleLien) : null);
+          }}>Ouvrir</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Texte de l'IA : paragraphes, et renvois « [2] » cliquables vers la source. */
 function TexteIA({ texte, surSource }) {
   return String(texte || '').split(/\n{2,}/).map((paragraphe, i) => (
@@ -89,6 +108,16 @@ export default function Discussion({ id, aller }) {
   const [equipement, setEquipement] = useState(cible.equipement || '');
   const [choisie, setChoisie] = useState(null);        // réponse dont on montre les preuves
   const [sourceVue, setSourceVue] = useState(null);
+  // réponses dont les preuves sont dépliées sous le texte
+  const [deplies, setDeplies] = useState(new Set());
+  const basculerPreuves = (id) => {
+    setChoisie(id);
+    setDeplies((anciens) => {
+      const nouveaux = new Set(anciens);
+      if (nouveaux.has(id)) nouveaux.delete(id); else nouveaux.add(id);
+      return nouveaux;
+    });
+  };
   const [inexacte, setInexacte] = useState(null);      // { message, motif }
   const [erreur, setErreur] = useState(null);
   const bas = useRef(null);
@@ -112,11 +141,32 @@ export default function Discussion({ id, aller }) {
     }
   }, [cible]);
 
-  // Rédaction en cours : on relit la discussion jusqu'à la réponse.
+  // Rédaction en cours : la réponse arrive mot à mot par un flux d'événements
+  // (EventSource) ; sans lui, on relit la discussion toutes les deux secondes.
   const enCours = courante?.messages?.some((m) => m.role === 'ia'
     && ['en_attente', 'en_cours'].includes(m.statut));
   useEffect(() => {
-    if (!enCours) return undefined;
+    if (!enCours || typeof window.EventSource !== 'function') return undefined;
+    const flux = new window.EventSource(`/api/discussions/${encodeURIComponent(courante.id)}/flux`);
+    const appliquer = (evenement) => {
+      const morceau = JSON.parse(evenement.data);
+      setCourante((d) => (d ? { ...d, messages: d.messages.map((m) => (m.id === morceau.message
+        ? { ...m, texte: morceau.texte, etape: morceau.etape, statut: morceau.statut } : m)) } : d));
+    };
+    flux.addEventListener('morceau', appliquer);
+    flux.addEventListener('fin', (evenement) => {
+      appliquer(evenement);
+      flux.close();
+      const { message } = JSON.parse(evenement.data);
+      D.discussion(courante.id).then((d) => { setCourante(d); setChoisie(message); recharger(); })
+        .catch(() => {});
+    });
+    flux.onerror = () => flux.close();          // la relecture de secours prend le relais
+    return () => flux.close();
+  }, [enCours, courante?.id]);
+
+  useEffect(() => {
+    if (!enCours || typeof window.EventSource === 'function') return undefined;
     const minuteur = setInterval(() => {
       D.discussion(courante.id).then((d) => {
         setCourante(d);
@@ -245,13 +295,24 @@ export default function Discussion({ id, aller }) {
             <div key={m.id} className={`rep${preuve?.id === m.id ? ' rep-choisie' : ''}`}>
               <div className="petit"><b>IA SASI</b> · {heure(m.horodatage * 1000)}</div>
               {['en_attente', 'en_cours'].includes(m.statut) ? (
-                <p className="sous" role="status">
-                  {m.statut === 'en_attente' ? 'En attente du poste de l’IA…' : 'Rédaction en cours…'}
-                </p>
+                m.texte ? (
+                  <div className="redaction">
+                    <TexteIA texte={m.texte} surSource={() => {}} />
+                    <span className="curseur" aria-hidden="true" />
+                  </div>
+                ) : (
+                  <p className="sous" role="status">
+                    {m.statut === 'en_attente' ? 'En attente du poste de l’IA…'
+                      : (m.etape || 'Rédaction en cours…')}
+                  </p>
+                )
               ) : (
                 <>
                   <TexteIA texte={m.texte}
-                    surSource={(n) => { setChoisie(m.id); setSourceVue(n); }} />
+                    surSource={(n) => {
+                      setChoisie(m.id); setSourceVue(n);
+                      setDeplies((anciens) => new Set([...anciens, m.id]));
+                    }} />
                   {m.avis?.avis === 'inexacte' && (
                     <p className="note">Signalée inexacte : {m.avis.motif}</p>
                   )}
@@ -265,8 +326,20 @@ export default function Discussion({ id, aller }) {
                         onClick={() => setInexacte({ message: m.id, motif: '' })}>Inexacte</Button>
                       <Button variant="quiet" size="sm"
                         onClick={() => navigator.clipboard?.writeText(m.texte)}>Copier</Button>
-                      <Button variant="quiet" size="sm" onClick={() => setChoisie(m.id)}>
-                        Preuves ({m.sources?.length || 0})</Button>
+                      <Button variant="quiet" size="sm" disabled={!m.sources?.length}
+                        aria-expanded={deplies.has(m.id)}
+                        onClick={() => basculerPreuves(m.id)}>
+                        {!m.sources?.length ? 'Aucune source'
+                          : deplies.has(m.id) ? 'Masquer les preuves'
+                            : `Preuves (${m.sources.length})`}</Button>
+                    </div>
+                  )}
+                  {deplies.has(m.id) && m.sources?.length > 0 && (
+                    <div className="preuves-depliees" role="region" aria-label="Preuves de la réponse">
+                      {m.sources.map((s) => (
+                        <Source key={s.n} source={s} aller={aller}
+                          choisie={preuve?.id === m.id && sourceVue === s.n} />
+                      ))}
                     </div>
                   )}
                   {inexacte?.message === m.id && (
@@ -328,19 +401,7 @@ export default function Discussion({ id, aller }) {
           {!preuve?.sources?.length ? (
             <p className="note">Les sources de la réponse s’affichent ici.</p>
           ) : preuve.sources.map((s) => (
-            <div key={s.n} className={`ligne${sourceVue === s.n ? ' sel' : ''}`}>
-              <span className="ref">{s.n}</span>
-              <div className="corps">
-                <b>{s.titre}</b>
-                {s.extrait && <p className="sous">{s.extrait}</p>}
-                {s.lien && (
-                  <button type="button" className="lien" onClick={() => {
-                    const [ecran, cibleLien] = s.lien.replace(/^#/, '').split('/');
-                    aller(ecran, cibleLien ? decodeURIComponent(cibleLien) : null);
-                  }}>Ouvrir</button>
-                )}
-              </div>
-            </div>
+            <Source key={s.n} source={s} aller={aller} choisie={sourceVue === s.n} />
           ))}
         </aside>
       </div>

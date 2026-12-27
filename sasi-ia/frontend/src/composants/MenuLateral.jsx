@@ -15,6 +15,7 @@ const ICONES = {
   assistant: 'M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20',
   rapports: 'M7 3.5h7l4 4V20.5H7zM13.5 3.5V8H18M10 12.5h5M10 16h5',
   decisions: 'M5 5h14v14H5zM8.5 9.5h7M8.5 13h7M8.5 16.5h4',
+  banc: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9',
   administration: 'M12 15.2a3.2 3.2 0 100-6.4 3.2 3.2 0 000 6.4zM12 3.5v2.3M12 18.2v2.3M3.5 12h2.3'
     + 'M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6',
 };
@@ -27,6 +28,7 @@ export const GROUPES = [
     ['interventions', 'Interventions', null], ['permis', 'Permis de feu', null],
     ['discussion', 'Discussion avec l’IA', null], ['assistant', 'Recherche documentaire', null]]],
   ['Piloter', [['rapports', 'Rapports', 'rapports'], ['decisions', 'Boîte noire', 'boite_noire'],
+    ['banc', 'Banc d’essai', 'banc_essai'],
     ['administration', 'Administration', 'administrer']]],
 ];
 

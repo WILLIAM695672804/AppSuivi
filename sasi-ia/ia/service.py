@@ -73,6 +73,14 @@ class ServiceIA:
         self.memoire = boite_noire.Memoire()
         self.archive = boite_noire.Archive(site) if archiver else None
 
+    def reinitialiser(self):
+        """Remise à zéro des essais : l'état de chaque équipement repart de rien,
+        les modèles et les seuils restent."""
+        self.__init__(self.site, self.modeles, self.calibrages, self.publier, self.depot,
+                      self.seuils, registre_retours=self.registre_retours,
+                      registre_questions=self.registre_questions,
+                      archiver=self.archive is not None)
+
     def recharger_modeles(self):
         """Reprend les modèles sur le disque, sans perdre l'état des détecteurs.
 
@@ -417,6 +425,7 @@ def principal():
         client.subscribe(SUJET_VALIDEES.format(site=site.identifiant), qos=1)
         client.subscribe(SUJET_CONTEXTE.format(site=site.identifiant), qos=1)
         client.subscribe(SUJET_MODELE.format(site=site.identifiant), qos=1)
+        client.subscribe(f"sasi/{site.identifiant}/interne/reinitialiser", qos=1)
         print(f"Service IA prêt — site {site.identifiant}, "
               f"{len(service.modeles)} modèle(s) chargé(s)")
 
@@ -424,6 +433,11 @@ def principal():
         fiche = json.loads(message.payload)
         if message.topic.endswith("/contexte"):
             service.majorer_contexte(fiche)
+        elif message.topic.endswith("/interne/reinitialiser"):
+            service.reinitialiser()
+            client.publish(f"sasi/{site.identifiant}/interne/reinitialise",
+                           json.dumps({"service": "ia", "id": fiche.get("id")}), qos=1)
+            print("Remise à zéro des essais : état des équipements effacé", flush=True)
         elif message.topic.endswith("/modele"):
             if fiche.get("action") == "recharger":
                 nombre = service.recharger_modeles()

@@ -68,3 +68,12 @@ sasi-ia/llm/modeles/
 sasi-ia/llm/moteur/
 sasi-ia/llm/journaux/
 sasi-ia/llm/relais.env
+sasi-ia/jumeau_blender/passerelle.env
+
+# Maquettes et modèles Blender : jamais sur GitHub (décision du 27/12/2026)
+/WILLY/
+/WILLY.zip
+*.blend
+sasi-ia/jumeau_blender/resultats/
+# Données d'exploitation : retours du terrain, questions, étiquettes, bons
+sasi-ia/retours/*.json

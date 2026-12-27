@@ -53,7 +53,7 @@ export default function ConfirmationIdentite() {
 
   return (
     <Dialog open={ouvert} title="Confirmez votre identité" confirmLabel="Confirmer"
-      cancelLabel="Annuler" confirmDisabled={!phrase || !code.trim()}
+      cancelLabel="Annuler" confirmDisabled={!phrase}
       onCancel={annuler} onConfirm={valider}>
       <p className="note">
         Cette action est sensible : elle est autorisée pendant quelques minutes après
@@ -63,7 +63,9 @@ export default function ConfirmationIdentite() {
         <TextInput type="password" autoComplete="current-password" value={phrase}
           onChange={(e) => { setPhrase(e.target.value); setErreur(null); }} />
       </Field>
-      <Field label="Code de l’application" required error={erreur || undefined}>
+      <Field label="Code de l’application"
+        hint="Si la double authentification est active sur ce serveur."
+        error={erreur || undefined}>
         <TextInput value={code} autoComplete="one-time-code" inputMode="numeric"
           onChange={(e) => { setCode(e.target.value); setErreur(null); }} />
       </Field>

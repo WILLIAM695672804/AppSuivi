@@ -13,6 +13,7 @@ import Connexion from './ecrans/Connexion.jsx';
 import FicheAlerte from './ecrans/FicheAlerte.jsx';
 import Assistant from './ecrans/Assistant.jsx';
 import BoiteNoire from './ecrans/BoiteNoire.jsx';
+import BancEssai from './ecrans/BancEssai.jsx';
 import Discussion from './ecrans/Discussion.jsx';
 import {
   ArriveeAlerte, ArriveeQuestion, ATraiter, useQuestions,
@@ -65,6 +66,7 @@ const ECRANS = {
   assistant: Assistant,
   permis: PermisFeu,
   decisions: BoiteNoire,
+  banc: BancEssai,
   discussion: Discussion,
   rapports: Rapports,
   administration: Administration,

@@ -34,6 +34,10 @@ x-python: &python
     SASI_AUDIT_CLE: ${AUDIT_CLE:-}
     # jeton partagé avec le poste qui héberge le LLM (llm/relais.env)
     SASI_RELAIS_JETON: ${SASI_RELAIS_JETON:-}
+    # Présentations avec le jumeau Blender d'un poste (api/essais.py)
+    SASI_PASSERELLE_JETON: ${SASI_PASSERELLE_JETON:-}
+    # 0 : site en exploitation réelle, ni banc d'essai ni présentation
+    SASI_BANC_ESSAI: ${SASI_BANC_ESSAI:-1}
     # Liaison GMAO (sfpp/gmao.py) : journal, webhook ou odoo
     SASI_GMAO: ${SASI_GMAO:-journal}
     SASI_GMAO_URL: ${SASI_GMAO_URL:-}

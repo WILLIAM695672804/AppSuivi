@@ -71,6 +71,13 @@ class Connecteur:
         self.dernier_reel = 0.0            # dernier contrôle, à l'horloge de la machine
         self.horloge_donnees = None        # horodatage le plus récent reçu
 
+    def reinitialiser(self):
+        """Remise à zéro des essais : horloge des données et surveillance des caméras."""
+        self.horloge = None
+        self.horloge_donnees = None
+        self.surveillance = controles.SurveillanceCameras()
+        self.compteurs = {"recues": 0, "conservees": 0, "ecartees": 0}
+
     def maintenant(self, horloge=None):
         """Instant de référence des contrôles.
 
@@ -225,10 +232,17 @@ def principal():
     def a_la_connexion(client, donnees, drapeaux, code, proprietes=None):
         for sujet in (SUJET_MESURES, SUJET_CONTEXTE, SUJET_PANNES, SUJET_HORLOGE):
             client.subscribe(sujet.format(site=site.identifiant), qos=1)
+        client.subscribe(f"sasi/{site.identifiant}/interne/reinitialiser", qos=1)
         print(f"Connecteur prêt — site {site.identifiant}, "
               f"serveur {messagerie.resume()}")
 
     def a_la_reception(client, donnees, message):
+        if message.topic.endswith("/interne/reinitialiser"):
+            connecteur.reinitialiser()
+            client.publish(f"sasi/{site.identifiant}/interne/reinitialise", json.dumps(
+                {"service": "connecteur", "id": json.loads(message.payload).get("id")}), qos=1)
+            print("Remise à zéro des essais : horloge et caméras réinitialisées", flush=True)
+            return
         if message.topic.endswith("/contexte"):
             connecteur.traiter_contexte(message.payload)
         elif message.topic.endswith("/jumeau/pannes"):

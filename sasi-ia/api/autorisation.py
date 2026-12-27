@@ -75,15 +75,37 @@ REGLES = [
     ("GET", r"/api/discussions", "voir", None),
     ("POST", r"/api/discussions", "voir", "ouvrir_discussion"),
     ("GET", r"/api/discussions/etat", "voir", None),
+    ("GET", r"/api/discussions/[^/]+/flux", "voir", None),
     ("GET", r"/api/discussions/[^/]+", "voir", None),
     ("POST", r"/api/discussions/[^/]+/messages", "voir", "question_a_l_ia"),
     ("POST", r"/api/discussions/[^/]+/interrompre", "voir", None),
     ("POST", r"/api/discussions/[^/]+/messages/[^/]+/avis", "voir", "avis_sur_reponse_ia"),
     # relais du LLM local : authentifié par jeton (SASI_RELAIS_JETON), pas par compte
     ("GET", r"/api/relais/travail", PUBLIC, None),
+    ("POST", r"/api/relais/scenario", PUBLIC, None),
+    # passerelle du jumeau Blender : jeton vérifié par la route elle-même
+    ("GET", r"/api/passerelle/site", PUBLIC, None),
+    ("GET", r"/api/passerelle/retours", PUBLIC, None),
+    ("POST", r"/api/passerelle/messages", PUBLIC, None),
+    # essais et présentation
+    ("GET", r"/api/essais/mode", "voir", None),
+    ("PUT", r"/api/essais/mode", "administrer", "changer_mode_essai"),
+    ("GET", r"/api/essais/passerelle", "administrer", None),
+    ("POST", r"/api/essais/reinitialiser", "administrer", "reinitialiser_donnees_essai",
+     SENSIBLE),
+    # banc d'essai : scénarios du jumeau joués depuis l'application
+    ("GET", r"/api/banc", "banc_essai", None),
+    ("GET", r"/api/banc/.*", "banc_essai", None),
+    ("POST", r"/api/banc/apercu", "banc_essai", None),
+    ("POST", r"/api/banc/scenarios", "banc_essai", "enregistrer_scenario_essai"),
+    ("POST", r"/api/banc/generer", "banc_essai", "faire_rediger_scenario_essai"),
+    ("POST", r"/api/banc/essais", "banc_essai", "lancer_essai"),
+    ("POST", r"/api/banc/essai/arreter", "banc_essai", "arreter_essai"),
     ("GET", r"/api/relais/outils", PUBLIC, None),
+    ("GET", r"/api/relais/site", PUBLIC, None),
     ("POST", r"/api/relais/outil", PUBLIC, None),
     ("POST", r"/api/relais/reponse", PUBLIC, None),
+    ("POST", r"/api/relais/morceau", PUBLIC, None),
 
     # boîte noire : la décision de l'IA et son calcul ; lire une trace est journalisé
     ("GET", r"/api/boite-noire", "boite_noire", None),

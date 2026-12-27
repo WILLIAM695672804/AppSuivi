@@ -55,7 +55,7 @@ ROLES = {
     "administrateur": {
         "libelle": "Administrateur",
         "droits": ["voir", "administrer", "abonnements", "maintenance", "rapports",
-                   "comptes", "audit", "boite_noire"],
+                   "comptes", "audit", "boite_noire", "banc_essai"],
     },
     # Maître du système (étude des normes, 01/12/2026). Il administre le système
     # et n'exploite pas : aucun droit sur les alertes ni sur le modèle, pas même
@@ -67,6 +67,13 @@ ROLES = {
                    "journaux_services", "reglages_securite"],
     },
 }
+
+def double_authentification_active():
+    """SASI_DOUBLE_AUTH=0 la suspend (essais sur le poste de développement). Lue à
+    chaque connexion : la rétablir ne demande qu'un redémarrage du serveur. Jamais
+    en production : la console système le signale comme point à traiter."""
+    return os.environ.get("SASI_DOUBLE_AUTH", "1").strip().lower() not in ("0", "non", "false")
+
 
 # Rôles à privilèges : double authentification obligatoire, sessions plus courtes,
 # création et modification réservées au super-administrateur.
@@ -366,7 +373,7 @@ class Comptes:
     # ---------- second facteur ----------
     @staticmethod
     def second_facteur_exige(role):
-        return role in ROLES_PRIVILEGIES
+        return role in ROLES_PRIVILEGIES and double_authentification_active()
 
     def second_facteur_actif(self, identifiant):
         fiche = self.comptes.get(identifiant) or {}

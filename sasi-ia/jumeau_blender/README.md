@@ -13,6 +13,7 @@ son diagnostic à la solution de référence.
 | `animations.py` | Effets visuels (vibration, vapeur, fumée, gaz, niveau, bourrage, étincelles, flammes), halo d'échauffement, vue thermique |
 | `apercus_animations.py` | Une image par animation et par vue thermique, sans écran |
 | `finition_realiste.py` | Version « vitrine » de la maquette, pour les présentations (Cycles) |
+| `importer_modeles.py`, `modeles_3d/` | Remplace la géométrie par des modèles 3D publiés, alignés sur les notices des constructeurs (voir `modeles_3d/README.md`) |
 
 ## Lancer
 

@@ -87,7 +87,7 @@ def test_chiffres_inventes_reperes():
 def test_relais_appelle_les_outils_puis_repond():
     appels = []
 
-    def faux_llm(messages, outils):
+    def faux_llm(messages, outils, sur_texte=None):
         if not any(m["role"] == "tool" for m in messages):
             return {"choices": [{"message": {"content": "", "tool_calls": [
                 {"id": "a1", "function": {"name": "fiche_equipement",
@@ -156,6 +156,48 @@ def test_parcours_complet_par_le_serveur():
                      json={"avis": "inexacte"}).status_code == 400, "motif exigé"
     assert tech.post(f"/api/discussions/{discussion['id']}/messages/{reponse['id']}/avis",
                      json={"avis": "utile"}).status_code == 200
+
+
+def test_flux_recompose_texte_et_outils():
+    vus = []
+    morceaux = ['data: {"choices":[{"delta":{"content":"68,0 "}}]}',
+                'data: {"choices":[{"delta":{"content":"°C [1]."}}]}', 'data: [DONE]']
+    message = relais_llm.lire_flux(morceaux, vus.append)["choices"][0]["message"]
+    assert message["content"] == "68,0 °C [1]." and vus == ["68,0 ", "68,0 °C [1]."]
+    outils = ['data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":'
+              '{"name":"fiche_","arguments":"{\\"equipement\\": "}}]}}]}',
+              'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":'
+              '{"name":"equipement","arguments":"\\"Z1-ELV-01\\"}"}}]}}]}']
+    appel = relais_llm.lire_flux(outils, vus.append)["choices"][0]["message"]["tool_calls"][0]
+    assert appel["function"] == {"name": "fiche_equipement",
+                                 "arguments": '{"equipement": "Z1-ELV-01"}'}
+
+
+def test_reponse_partielle_puis_flux_jusqu_a_la_fin():
+    try:
+        from fastapi.testclient import TestClient
+        from api import serveur
+        from aide_session import connecter
+    except ImportError:
+        return
+    if not serveur.COMPTES.lire("flux.tech"):
+        serveur.COMPTES.creer("flux.tech", "Flux", "technicien", PHRASE)
+    tech, relais = TestClient(serveur.app), TestClient(serveur.app)
+    assert connecter(tech, serveur, "flux.tech", PHRASE).status_code == 200
+    discussion = tech.post("/api/discussions", json={}).json()
+    tech.post(f"/api/discussions/{discussion['id']}/messages", json={"texte": "État ?"})
+    travail = relais.get("/api/relais/travail", headers=JETON).json()
+    relais.post("/api/relais/morceau", headers=JETON,
+                json={"message": travail["message"], "texte": "Aucune alerte", "etape": None})
+    lue = tech.get(f"/api/discussions/{discussion['id']}").json()["messages"][-1]
+    assert lue["statut"] == "en_cours" and lue["texte"] == "Aucune alerte"
+    relais.post("/api/relais/reponse", headers=JETON, json={
+        "message": travail["message"], "texte": "Aucune alerte en cours [1].",
+        "sources": [{"n": 1, "titre": "État du site"}]})
+    with tech.stream("GET", f"/api/discussions/{discussion['id']}/flux") as flux:
+        corps = "".join(flux.iter_text())
+    assert "event: fin" in corps and "Aucune alerte en cours [1]." in corps
+    assert travail["message"] not in serveur.PARTIELS, "partiel oublié à la fin"
 
 
 if __name__ == "__main__":

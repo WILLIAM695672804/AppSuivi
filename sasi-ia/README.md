@@ -447,6 +447,59 @@ du guide d'audit terrain (AUD-IA-BRASS-01, fiche REL-DATA-04) :
 | `rupture_calorifuge` | la paroi perd son isolation : bond en deux minutes | 2 — départ d'incident |
 | `friction_roulement` | la friction produit la chaleur qui l'aggrave | — |
 
+### Le banc d'essai : jouer un scénario depuis l'application, en ligne
+
+Menu Piloter › **Banc d'essai** (administrateur). Le serveur déroule lui-même le
+scénario avec la physique du jumeau (`jumeau_blender/scenarios.py`, sans Blender),
+le publie sur son serveur de messages, et SASI l'analyse comme de vraies mesures.
+
+1. **Choisir** un scénario de référence (S0 à S7), une variante, ou en **faire
+   rédiger un par l'IA du site** : le LLM choisit l'équipement, la panne, sa gravité
+   et la solution, en JSON contraint par un schéma ; le banc calcule lui-même
+   l'intensité, le niveau attendu et le délai de détection.
+2. **Ajuster** durée, graine et chaque panne (équipement, type, début, durée,
+   intensité), puis enregistrer la variante.
+3. **Lire l'aperçu** : la courbe exacte qui sera publiée (déroulement déterministe)
+   et l'instant où les seuils fixes seraient franchis.
+4. **Lancer** au facteur choisi (×10 à ×240) : vérification que le site est
+   silencieux, trois heures de mise en route d'une traite, puis le scénario.
+5. **Comparer** : niveau atteint, délai de détection, cause proposée par SASI face
+   à la cause de référence, fausses alertes, verdict.
+
+Garde-fous : un essai à la fois ; refus si d'autres mesures arrivent déjà sur le
+site (caméras, jumeau en direct, Blender) ; **SMS et WhatsApp retenus** pendant
+tout scénario du jumeau, écrits dans `journaux/messages.log` ; `SASI_BANC_ESSAI=0`
+désactive le banc sur un site en exploitation réelle. Variantes et bilans sont
+rangés dans `journaux/banc/` (volume conservé en production).
+
+### Présenter en visioconférence avec le jumeau Blender d'un poste
+
+Pour montrer SASI à un auditoire : Blender tourne sur le poste qui présente, SASI
+en ligne analyse ses mesures, et la maquette prend la couleur de l'avis de SASI.
+
+    Blender ──MQTT local──► passerelle ──HTTPS──► SASI en ligne
+    Blender ◄─MQTT local─── passerelle ◄─HTTPS─── alertes et niveaux
+
+1. Sur le serveur : Administration › **Essais et présentation** › « Présentation
+   avec Blender ». Le banc d'essai et la présentation s'excluent : un seul mode à
+   la fois, et pas de changement tant que des mesures d'essai arrivent.
+2. Sur le poste : `jumeau_blender/passerelle.env` (créé au premier lancement, hors
+   de Git) reçoit l'adresse du serveur et `SASI_PASSERELLE_JETON`, identique à
+   celui du serveur (`outils/regler.sh` l'engendre).
+3. `jumeau_blender/presenter.bash` démarre la passerelle et ouvre Blender ; onglet
+   SASI › « Lancer le scénario ». Fin : `jumeau_blender/presenter.bash arreter`.
+
+La passerelle ouvre elle-même ses connexions : aucun port du serveur n'est ouvert
+sur Internet. Elle ne relaie que mesures, contexte, pannes et horloge du jumeau ;
+le tableau de bord signale la présentation, et SMS et WhatsApp sont retenus.
+
+**Remise à zéro des données d'essai** (même écran, phrase de passe exigée) :
+alertes, mesures, niveaux, boîte noire, bilans du banc, retours du terrain,
+étiquettes, questions de l'IA, bons d'intervention, captures et rapports. Une copie
+des fichiers est rangée dans `journaux/remises_a_zero/<date>/` ; les tables de la
+base sont vidées sans copie. Restent : comptes, réglages, modèle, scénarios, zones
+des caméras, suspensions en cours, discussions et journal d'audit.
+
 ### Voir les écrans bouger
 
 ```bash

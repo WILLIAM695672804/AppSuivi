@@ -43,7 +43,8 @@ describe('discussion avec l’IA (10B)', () => {
     expect(screen.getByText('Interrompre')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/68,0 °C/)).toBeInTheDocument(), { timeout: 4000 });
     fireEvent.click(screen.getByRole('button', { name: 'Source 1' }));
-    expect(screen.getByText('Fiche Z1-ELV-01')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Preuves de la réponse' }))
+      .toHaveTextContent('Fiche Z1-ELV-01');
   });
 
   it('se replie sur la recherche quand l’IA du site est indisponible', async () => {
@@ -119,5 +120,24 @@ describe('administration et rapports', () => {
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Sensibilité' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '100 %' })).toBeInTheDocument();
+  });
+});
+
+describe('preuves d’une réponse', () => {
+  it('se déplient sous la réponse au clic, et se replient au second', async () => {
+    const discussion = { id: 'D-2', contexte: {}, messages: [
+      { id: 'M-1', role: 'utilisateur', texte: 'Plage ?', horodatage: 100 },
+      { id: 'M-2', role: 'ia', statut: 'terminee', horodatage: 101, texte: '40 à 70 °C [1].',
+        sources: [{ n: 1, titre: 'Fiche Z1-ELV-01', extrait: 'plage 40–70 °C' }] }] };
+    const D = await donneesDe('technicien', {
+      etatIA: vi.fn().mockResolvedValue({ configuree: true, en_ligne: true }),
+      discussions: vi.fn().mockResolvedValue([]),
+      discussion: vi.fn().mockResolvedValue(discussion) });
+    render(<FournisseurDonnees donnees={D}><Discussion id="D-2" aller={vi.fn()} /></FournisseurDonnees>);
+    fireEvent.click(await screen.findByText('Preuves (1)'));
+    expect(screen.getByRole('region', { name: 'Preuves de la réponse' }))
+      .toHaveTextContent('Fiche Z1-ELV-01');
+    fireEvent.click(screen.getByText('Masquer les preuves'));
+    expect(screen.queryByRole('region', { name: 'Preuves de la réponse' })).not.toBeInTheDocument();
   });
 });

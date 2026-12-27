@@ -33,6 +33,7 @@ from api.audit import JournalAudit
 from api import systeme as module_systeme
 from api import totp as module_totp
 from api.comptes import (Comptes, Defis, LimiteurTentatives, ROLES, ROLES_PRIVILEGIES,
+                         double_authentification_active,
                          Sessions)
 from api.registre import Registre, reduire
 from ia.site import Site
@@ -287,6 +288,16 @@ def sur_message_mqtt(client, donnees, message):
     if message.topic == SUJET_TRACES:
         sceller_trace(message.payload)
         return
+    if message.topic == SUJET_REINITIALISE:
+        try:
+            fiche = json.loads(message.payload)
+            ACCUSES.setdefault(fiche.get("id"), set()).add(fiche.get("service"))
+        except (ValueError, TypeError, AttributeError):
+            pass
+        return
+    if message.topic in (SUJET_ALERTES, SUJET_NIVEAUX):
+        # l'avis de SASI redescend vers le jumeau Blender d'une présentation
+        _passerelle().noter_retour(message.topic, message.payload)
     sortie = REGISTRE.appliquer(message.topic, message.payload)
     if sortie:
         _diffuser_depuis_mqtt(sortie)
@@ -347,7 +358,7 @@ async def cycle_de_vie(app):
             CLIENT_MQTT.on_message = sur_message_mqtt
             messagerie.connecter(CLIENT_MQTT)
             for sujet in (SUJET_NIVEAUX, SUJET_ALERTES, SUJET_TECHNIQUE, SUJET_JUGEMENTS,
-                          SUJET_TRACES,
+                          SUJET_TRACES, SUJET_REINITIALISE,
                           f"sasi/{SITE.identifiant}/suspensions", SUJET_IMAGES,
                           f"sasi/{SITE.identifiant}/+/risque"):
                 CLIENT_MQTT.subscribe(sujet, qos=1)
@@ -756,6 +767,10 @@ def exporter_audit():
 # ---------------------------------------------------------------- discussion avec l'IA (10B)
 RELAIS_JETON = os.environ.get("SASI_RELAIS_JETON", "")
 RELAIS = {"vu_le": 0.0, "modele": None}          # dernier contact du poste de l'IA
+# Réponses en cours de rédaction, en mémoire : {message: {texte, etape, maj}}. Écrire
+# le fichier des discussions quatre fois par seconde serait inutile ; seule la
+# réponse finale y est rangée.
+PARTIELS = {}
 RELAIS_EN_LIGNE_S = 90
 ATTENTE_RELAIS_S = 25
 
@@ -782,6 +797,12 @@ class RendreReponse(BaseModel):
     sources: list[dict] = Field(default_factory=list, max_length=20)
     statut: str = Field("terminee", max_length=20)
     modele: str | None = Field(None, max_length=120)
+
+
+class MorceauReponse(BaseModel):
+    message: str = Field(max_length=40)
+    texte: str = Field("", max_length=12000)
+    etape: str | None = Field(None, max_length=200)
 
 
 class AppelOutil(BaseModel):
@@ -826,12 +847,58 @@ def ouvrir_discussion(demande: NouvelleDiscussion, requete: Request):
                                 _contexte(demande.equipement, demande.alerte))
 
 
+def _avec_partiels(discussion):
+    """La réponse en cours de rédaction porte son texte partiel et son étape."""
+    for message in discussion["messages"]:
+        partiel = PARTIELS.get(message["id"])
+        if partiel and message["role"] == "ia" and message["statut"] == "en_cours":
+            message.update(texte=partiel["texte"], etape=partiel["etape"])
+    return discussion
+
+
 @app.get("/api/discussions/{identifiant}")
 def lire_discussion(identifiant: str, requete: Request):
     try:
-        return _discussions().lire(identifiant, requete.state.session["identifiant"])
+        return _avec_partiels(_discussions().lire(identifiant,
+                                                  requete.state.session["identifiant"]))
     except KeyError:
         raise HTTPException(404, "Discussion introuvable")
+
+
+@app.get("/api/discussions/{identifiant}/flux")
+async def flux_discussion(identifiant: str, requete: Request):
+    """Réponse en direct, mot à mot (server-sent events) : un événement à chaque
+    changement du texte ou de l'étape, « fin » quand la réponse est rangée."""
+    auteur_session = requete.state.session["identifiant"]
+    try:
+        _discussions().lire(identifiant, auteur_session)
+    except KeyError:
+        raise HTTPException(404, "Discussion introuvable")
+
+    async def evenements():
+        dernier, fin = None, time.time() + 600
+        while time.time() < fin:
+            if await requete.is_disconnected():
+                return
+            discussion = _avec_partiels(_discussions().lire(identifiant, auteur_session))
+            reponse = next((m for m in reversed(discussion["messages"]) if m["role"] == "ia"), None)
+            if reponse is None:
+                return
+            etat = (reponse["statut"], reponse.get("texte"), reponse.get("etape"))
+            if etat != dernier:
+                dernier = etat
+                termine = reponse["statut"] not in ("en_attente", "en_cours")
+                donnees = json.dumps({"message": reponse["id"], "statut": reponse["statut"],
+                                      "texte": reponse.get("texte") or "",
+                                      "etape": reponse.get("etape")}, ensure_ascii=False)
+                yield f"event: {'fin' if termine else 'morceau'}\ndata: {donnees}\n\n"
+                if termine:
+                    return
+            await asyncio.sleep(0.2)
+
+    from fastapi.responses import StreamingResponse
+    return StreamingResponse(evenements(), media_type="text/event-stream", headers={
+        "Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @app.post("/api/discussions/{identifiant}/messages")
@@ -905,6 +972,10 @@ async def relais_travail(requete: Request):
         if travail is not None:
             travail["site"] = {"identifiant": SITE.identifiant, "nom": SITE.nom}
             return travail
+        module, _, generations = _banc()
+        demande = generations.prendre()
+        if demande is not None:
+            return module.travail_pour_le_relais(demande, SITE)
         if time.time() >= fin:
             return Response(status_code=204)
         RELAIS["vu_le"] = time.time()
@@ -918,6 +989,13 @@ def relais_outils(requete: Request):
     return OUTILS
 
 
+@app.get("/api/relais/site")
+def relais_site(requete: Request):
+    """Nom du site, pour que le relais prépare le LLM avec les consignes exactes."""
+    _verifier_relais(requete)
+    return {"identifiant": SITE.identifiant, "nom": SITE.nom}
+
+
 @app.post("/api/relais/outil")
 def relais_outil(demande: AppelOutil, requete: Request):
     """Un outil en lecture seule, exécuté ici, sur les données du site."""
@@ -925,9 +1003,21 @@ def relais_outil(demande: AppelOutil, requete: Request):
     return _outils().executer(demande.nom, demande.arguments)
 
 
+@app.post("/api/relais/morceau")
+def relais_morceau(demande: MorceauReponse, requete: Request):
+    """Texte en cours de rédaction, et ce que l'IA consulte : pour l'affichage mot à mot."""
+    _verifier_relais(requete)
+    PARTIELS[demande.message] = {"texte": demande.texte, "etape": demande.etape,
+                                 "maj": time.time()}
+    for ancien in [m for m, p in PARTIELS.items() if time.time() - p["maj"] > 900]:
+        PARTIELS.pop(ancien, None)
+    return {"recu": True}
+
+
 @app.post("/api/relais/reponse")
 def relais_reponse(demande: RendreReponse, requete: Request):
     _verifier_relais(requete)
+    PARTIELS.pop(demande.message, None)
     try:
         message = _discussions().rendre(demande.message, demande.texte, demande.sources,
                                         demande.statut, demande.modele)
@@ -942,6 +1032,315 @@ def relais_reponse(demande: RendreReponse, requete: Request):
 def _archive_traces():
     from ia.boite_noire import Archive
     return Archive(SITE)
+
+
+# ---------------------------------------------------------------- banc d'essai
+BANC = {"banc": None, "generations": None}
+
+
+def _banc():
+    from api import banc_essai
+    if BANC["banc"] is None:
+        BANC["banc"] = banc_essai.Banc(SITE)
+        BANC["generations"] = banc_essai.Generations()
+    return banc_essai, BANC["banc"], BANC["generations"]
+
+
+def _banc_actif():
+    module, banc, generations = _banc()
+    if not module.actif():
+        raise HTTPException(403, "Banc d'essai désactivé sur ce serveur (SASI_BANC_ESSAI=0)")
+    return module, banc, generations
+
+
+class FicheScenario(BaseModel):
+    fiche: dict
+
+
+class LancerEssai(BaseModel):
+    scenario: str = Field(max_length=64)
+    facteur: int | None = Field(None, ge=1, le=240)
+
+
+class DemandeScenario(BaseModel):
+    consigne: str = Field("", max_length=600)
+
+
+class ScenarioRedige(BaseModel):
+    id: str = Field(max_length=40)
+    intention: dict | None = None
+    erreur: str | None = Field(None, max_length=500)
+
+
+@app.get("/api/banc")
+def banc_accueil():
+    module, banc, _ = _banc()
+    from api.essais import lire_mode
+    return {"actif": module.actif(), "ia_en_ligne": _relais_en_ligne(),
+            "mode": lire_mode()["mode"],
+            "catalogue": module.catalogue(SITE) if module.actif() else [],
+            "essai": banc.courant(), "historique": banc.historique(),
+            "equipements": module.familles_de_pannes(SITE),
+            "unites": module.UNITES, "libelles": module.LIBELLES,
+            "bornes": {"duree": [module.DUREE_MIN, module.DUREE_MAX],
+                       "facteur": [module.FACTEUR_MIN, module.FACTEUR_MAX]}}
+
+
+@app.get("/api/banc/scenarios/{identifiant}")
+def banc_scenario(identifiant: str):
+    module, _, _ = _banc_actif()
+    try:
+        return module.lire(identifiant, SITE)
+    except KeyError:
+        raise HTTPException(404, "Scénario introuvable")
+
+
+def _fiche_propre(module, brute):
+    try:
+        return module.nettoyer(brute)
+    except (TypeError, ValueError) as souci:
+        raise HTTPException(422, f"Scénario illisible : {souci}")
+
+
+@app.post("/api/banc/apercu")
+def banc_apercu(demande: FicheScenario):
+    module, _, _ = _banc_actif()
+    return module.apercu(_fiche_propre(module, demande.fiche), SITE)
+
+
+@app.post("/api/banc/scenarios")
+def banc_enregistrer(demande: FicheScenario, requete: Request):
+    module, _, _ = _banc_actif()
+    fiche = _fiche_propre(module, demande.fiche)
+    fiche["derive_de"] = fiche.get("derive_de") or demande.fiche.get("id")
+    fiche["origine"] = "personnalise" if fiche.get("origine") != "ia" else "ia"
+    fiche.pop("cree_par", None)
+    fiche.pop("cree_le", None)
+    enregistree, erreurs, avertissements = module.enregistrer(
+        fiche, SITE, requete.state.session["identifiant"])
+    if erreurs:
+        raise HTTPException(422, "; ".join(erreurs))
+    return {"fiche": enregistree, "avertissements": avertissements}
+
+
+@app.post("/api/banc/generer")
+def banc_generer(demande: DemandeScenario, requete: Request):
+    _, _, generations = _banc_actif()
+    if not RELAIS_JETON:
+        raise HTTPException(503, "IA du site non configurée sur ce serveur")
+    return generations.demander(demande.consigne.strip(), requete.state.session["identifiant"])
+
+
+@app.get("/api/banc/generations/{identifiant}")
+def banc_generation(identifiant: str, requete: Request):
+    _, _, generations = _banc_actif()
+    try:
+        return generations.lire(identifiant, requete.state.session["identifiant"])
+    except KeyError:
+        raise HTTPException(404, "Demande introuvable")
+
+
+@app.post("/api/banc/essais")
+def banc_lancer(demande: LancerEssai, requete: Request):
+    module, banc, _ = _banc_actif()
+    from api.essais import lire_mode
+    if lire_mode()["mode"] != "banc":
+        raise HTTPException(409, "Le banc d'essai n'est pas le mode actif : choisissez-le dans "
+                                 "Administration › Essais et présentation")
+    if not ADRESSE_MQTT:
+        raise HTTPException(503, "Pas de serveur de messages : l'essai ne peut pas être joué")
+    try:
+        fiche = module.lire(demande.scenario, SITE)
+        return banc.lancer(module.nettoyer(fiche), demande.facteur,
+                           requete.state.session["identifiant"])
+    except KeyError:
+        raise HTTPException(404, "Scénario introuvable")
+    except ValueError as souci:
+        raise HTTPException(422, str(souci))
+    except RuntimeError as souci:
+        raise HTTPException(409, str(souci))
+
+
+@app.get("/api/banc/essai")
+def banc_courant():
+    _, banc, _ = _banc()
+    return banc.courant() or {}
+
+
+@app.post("/api/banc/essai/arreter")
+def banc_arreter():
+    _, banc, _ = _banc_actif()
+    etat = banc.arreter()
+    if etat is None:
+        raise HTTPException(409, "Aucun essai en cours")
+    return etat
+
+
+@app.get("/api/banc/essais/{identifiant}")
+def banc_resultat(identifiant: str):
+    _, banc, _ = _banc()
+    try:
+        return banc.resultat(identifiant)
+    except KeyError:
+        raise HTTPException(404, "Essai introuvable")
+
+
+@app.post("/api/relais/scenario")
+def relais_scenario(demande: ScenarioRedige, requete: Request):
+    """Le relais rend le scénario rédigé par le LLM : le banc le contrôle et le range."""
+    _verifier_relais(requete)
+    _, _, generations = _banc()
+    try:
+        resultat = generations.rendre(demande.id, SITE, demande.intention, demande.erreur)
+    except KeyError:
+        raise HTTPException(404, "Demande inconnue ou déjà traitée")
+    return {"statut": resultat["statut"], "erreurs": resultat.get("erreurs", [])}
+
+
+# ---------------------------------------------------------------- essais et présentation
+SUJET_REINITIALISER = f"sasi/{SITE.identifiant}/interne/reinitialiser"
+SUJET_REINITIALISE = f"sasi/{SITE.identifiant}/interne/reinitialise"
+PASSERELLE_JETON = os.environ.get("SASI_PASSERELLE_JETON", "")
+PASSERELLE = {"instance": None}
+ACCUSES = {}                          # remise à zéro → services qui l'ont faite
+SERVICES_A_REMETTRE = ("connecteur", "ia", "alertes")
+
+
+def _passerelle():
+    if PASSERELLE["instance"] is None:
+        from api.essais import Passerelle
+        PASSERELLE["instance"] = Passerelle(SITE)
+    return PASSERELLE["instance"]
+
+
+def _essai_en_cours():
+    banc = BANC.get("banc")
+    return bool(banc and banc.essai is not None and banc.essai.is_alive())
+
+
+def _verifier_passerelle(requete):
+    from hmac import compare_digest
+    fourni = requete.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    if not PASSERELLE_JETON or not compare_digest(fourni, PASSERELLE_JETON):
+        raise HTTPException(401, "Jeton de passerelle absent ou invalide")
+
+
+class ChoixMode(BaseModel):
+    mode: str = Field(max_length=20)
+
+
+class MessagesJumeau(BaseModel):
+    messages: list[dict] = Field(default_factory=list, max_length=600)
+
+
+@app.get("/api/essais/mode")
+def essais_mode():
+    """Pour le tableau de bord : d'où viennent les mesures d'essai, et en ce moment ?"""
+    from api.essais import MODES, lire_mode
+    fiche = lire_mode()
+    passerelle = _passerelle().etat()
+    en_direct = (fiche["mode"] == "banc" and _essai_en_cours()) or \
+        (fiche["mode"] == "blender" and passerelle["active"])
+    scenario = None
+    if fiche["mode"] == "banc" and _essai_en_cours():
+        scenario = BANC["banc"].essai.fiche["titre"]
+    elif fiche["mode"] == "blender":
+        scenario = passerelle["scenario"]
+    return {**fiche, "libelle": MODES[fiche["mode"]], "en_direct": en_direct,
+            "scenario": scenario}
+
+
+@app.put("/api/essais/mode")
+def essais_changer_mode(demande: ChoixMode, requete: Request):
+    from api.essais import changer_mode
+    try:
+        changer_mode(demande.mode, requete.state.session["identifiant"],
+                     essai_en_cours=_essai_en_cours(),
+                     passerelle_active=_passerelle().active())
+    except ValueError as souci:
+        raise HTTPException(422, str(souci))
+    except PermissionError as souci:
+        raise HTTPException(403, str(souci))
+    except RuntimeError as souci:
+        raise HTTPException(409, str(souci))
+    return essais_mode()
+
+
+@app.get("/api/essais/passerelle")
+def essais_passerelle():
+    return {**_passerelle().etat(), "configuree": bool(PASSERELLE_JETON),
+            "site": SITE.identifiant}
+
+
+@app.post("/api/essais/reinitialiser")
+async def essais_reinitialiser(requete: Request):
+    """Efface les données des essais (copie gardée), puis remet chaque service à zéro."""
+    from api.essais import effacer_base, effacer_fichiers
+    if _essai_en_cours():
+        raise HTTPException(409, "Un essai du banc est en cours : arrêtez-le d'abord")
+    if _passerelle().active():
+        raise HTTPException(409, "Le jumeau Blender envoie encore des mesures : "
+                                 "arrêtez la présentation d'abord")
+    copie, effaces = effacer_fichiers(SITE)
+    erreur_base = effacer_base(ADRESSE_BASE)
+    REGISTRE.reinitialiser()
+    if BANC.get("banc") is not None:
+        BANC["banc"].essai = None
+    identifiant = f"R-{int(time.time())}"
+    services = {}
+    if CLIENT_MQTT is not None:
+        CLIENT_MQTT.publish(SUJET_REINITIALISER, json.dumps(
+            {"id": identifiant, "par": requete.state.session["identifiant"]}), qos=1)
+        fin = time.time() + 5
+        while time.time() < fin and len(ACCUSES.get(identifiant, ())) < len(SERVICES_A_REMETTRE):
+            await asyncio.sleep(0.2)
+        recus = ACCUSES.pop(identifiant, set())
+        services = {s: s in recus for s in SERVICES_A_REMETTRE}
+    return {"id": identifiant, "effaces": effaces, "copie": copie,
+            "base": "videe" if ADRESSE_BASE and not erreur_base else
+            ("absente" if not ADRESSE_BASE else erreur_base),
+            "services": services}
+
+
+@app.get("/api/passerelle/site")
+def passerelle_site(requete: Request):
+    _verifier_passerelle(requete)
+    from api.essais import lire_mode
+    return {"identifiant": SITE.identifiant, "nom": SITE.nom, "mode": lire_mode()["mode"]}
+
+
+@app.post("/api/passerelle/messages")
+def passerelle_messages(demande: MessagesJumeau, requete: Request):
+    """Mesures du jumeau Blender d'un poste, relayées vers le serveur de messages."""
+    _verifier_passerelle(requete)
+    from api.essais import lire_mode
+    if lire_mode()["mode"] != "blender":
+        raise HTTPException(409, "Mode présentation inactif : choisissez « Présentation avec "
+                                 "Blender » dans Administration › Essais et présentation")
+    if _essai_en_cours():
+        raise HTTPException(409, "Un essai du banc est en cours sur ce serveur")
+    if CLIENT_MQTT is None:
+        raise HTTPException(503, "Pas de serveur de messages sur ce serveur")
+    admis = _passerelle().trier(demande.messages)
+    for sujet, texte in admis:
+        CLIENT_MQTT.publish(sujet, texte, qos=1)
+    return {"acceptes": len(admis), "refuses": len(demande.messages) - len(admis)}
+
+
+@app.get("/api/passerelle/retours")
+async def passerelle_retours(requete: Request, depuis: int = -1):
+    """Attente longue : l'avis de SASI (alertes, niveaux) à redescendre vers Blender.
+    depuis=-1 : seulement le dernier numéro, pour partir de maintenant."""
+    _verifier_passerelle(requete)
+    passerelle = _passerelle()
+    if depuis < 0:
+        return {"numero": passerelle.retours_depuis(10 ** 12)[0], "messages": []}
+    fin = time.time() + 20
+    while True:
+        numero, messages = passerelle.retours_depuis(depuis)
+        if messages or time.time() >= fin or await requete.is_disconnected():
+            return {"numero": numero, "messages": messages}
+        await asyncio.sleep(0.3)
 
 
 @app.get("/api/boite-noire")
@@ -1043,6 +1442,7 @@ def vue_de_securite():
         "stockage": module_systeme.etat_stockage({"audit": AUDIT.chemin,
                                                   "comptes": COMPTES.chemin}),
         "evenements_securite": sensibles[:20],
+        "double_authentification_active": double_authentification_active(),
     }
 
 
@@ -1126,7 +1526,9 @@ def lire_reglages():
     return {"reglages": REGLAGES.description(),
             "fixes": [
                 {"libelle": "Double authentification", "valeur":
-                 "obligatoire pour les administrateurs et le super-administrateur"},
+                 "obligatoire pour les administrateurs et le super-administrateur"
+                 if double_authentification_active() else
+                 "SUSPENDUE sur ce serveur (SASI_DOUBLE_AUTH=0)"},
                 {"libelle": "Phrase de passe", "valeur": "15 caractères au moins, "
                  "sans règle de composition (NIST SP 800-63B-4)"},
                 {"libelle": "Tentatives", "valeur": "5 échecs tolérés, puis attente "

@@ -650,3 +650,57 @@ body { background: var(--surface-100); }
 .tableau-rapport th { color: var(--ink-muted); font-weight: 600; }
 .sceau-copie { display: flex; gap: 8px; align-items: center; }
 .sceau-copie input { flex: 1; font-family: var(--font-mono); font-size: 13px; }
+/* réponse de l'IA écrite mot à mot */
+.redaction p:last-of-type { display: inline; }
+.curseur { display: inline-block; width: 8px; height: 18px; margin-left: 2px; vertical-align: text-bottom;
+  background: var(--ink); animation: clignote 1s steps(2, start) infinite; }
+@keyframes clignote { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .curseur { animation: none; } }
+/* preuves dépliées sous la réponse, et panneau de droite toujours visible */
+.preuves-depliees { border: 1px solid var(--border); border-radius: var(--radius-md);
+  padding: 4px 12px; background: var(--surface-100); }
+.discussion-preuves { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+@media (max-width: 1400px) { .discussion-preuves { position: static; max-height: none; } }
+
+/* banc d'essai */
+.banc { display: flex; flex-direction: column; gap: var(--space-4); }
+.banc-grille { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2.6fr); gap: var(--space-4);
+  align-items: start; }
+.banc-liste { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.banc-liste .st8 + .st8 { margin-top: var(--space-4); }
+.banc-centre { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.banc-centre .panneau + .panneau { margin-top: 0; }
+.banc-scenario { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%;
+  text-align: left; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface-100); color: var(--ink); font: inherit; cursor: pointer; }
+.banc-scenario:hover { border-color: var(--ink-subtle); }
+.banc-scenario.sel { border-color: var(--ink); box-shadow: inset 3px 0 0 var(--ink); }
+.banc-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
+.banc-pannes { width: 100%; border-collapse: collapse; }
+.banc-pannes th { text-align: left; font-weight: 600; color: var(--ink-muted); padding: 6px 8px 6px 0; }
+.banc-pannes td { padding: 4px 8px 4px 0; vertical-align: top; }
+.banc-pannes .sasi-input, .banc-pannes .sasi-select { width: 100%; min-width: 80px; }
+.banc-unite { display: block; font-size: 12px; margin-top: 2px; }
+.banc-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.banc-causes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+.banc-verdict { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+.banc-verdict > span:first-child { font: 600 20px/28px var(--font-sans); padding: 2px 12px;
+  border-radius: var(--radius-md); border: 2px solid currentColor; }
+.banc-verdict-réussi { color: var(--ok, #1f7a3f); }
+.banc-verdict-partiel { color: var(--warn, #9a6a00); }
+.banc-verdict-échec { color: var(--danger, #b3261e); }
+.banc-progression { height: 8px; background: var(--surface-300); border-radius: 4px; overflow: hidden; }
+.banc-progression span { display: block; height: 100%; background: var(--ink); transition: width 0.5s; }
+@media (max-width: 1100px) { .banc-grille { grid-template-columns: minmax(0, 1fr); }
+  .banc-liste { position: static; max-height: none; } .banc-causes { grid-template-columns: 1fr; } }
+
+/* essais et présentation (administration) */
+.essais-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3); }
+.essais-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface-100); color: var(--ink); font: inherit; cursor: pointer; }
+.essais-mode:disabled { cursor: default; }
+.essais-mode.sel { border-color: var(--ink); box-shadow: inset 3px 0 0 var(--ink); }
+.essais-actif { font-size: 13px; font-weight: 600; }
+.essais-listes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+@media (max-width: 900px) { .essais-listes { grid-template-columns: 1fr; } }

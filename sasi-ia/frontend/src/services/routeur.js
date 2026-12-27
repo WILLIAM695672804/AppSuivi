@@ -16,6 +16,7 @@ export const ROUTES = {
   permis: { titre: 'Permis de feu', parent: null },
   decisions: { titre: 'Boîte noire', parent: null, droit: 'boite_noire' },
   discussion: { titre: 'Discussion avec l’IA', parent: null },
+  banc: { titre: 'Banc d’essai', parent: null, droit: 'banc_essai' },
   // « droit » : sans lui, l'écran n'est pas montré, même par son adresse.
   rapports: { titre: 'Rapports', parent: null, droit: 'rapports' },
   administration: { titre: 'Administration', parent: null, droit: 'administrer' },

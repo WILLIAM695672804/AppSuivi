@@ -290,6 +290,19 @@ def test_compte_d_urgence_alerte_a_chaque_usage():
     assert "SÉCURITÉ" in messages.read_text(encoding="utf-8"), "message au super-administrateur"
 
 
+def test_double_authentification_suspendue_par_reglage():
+    os.environ["SASI_DOUBLE_AUTH"] = "0"
+    try:
+        client = TestClient(serveur.app)
+        reponse = client.post("/api/session", json={"identifiant": "william", "phrase": PHRASE})
+        assert reponse.status_code == 200 and reponse.json()["etape"] == "complete", reponse.text
+        assert client.get("/api/systeme/securite").json()["double_authentification_active"] is False
+    finally:
+        os.environ.pop("SASI_DOUBLE_AUTH", None)
+    assert TestClient(serveur.app).post("/api/session", json={
+        "identifiant": "william", "phrase": PHRASE}).json()["etape"] == "code", "rétablie"
+
+
 if __name__ == "__main__":
     if not PRET:
         print(f"  IGNORÉ : bibliothèque manquante ({MOTIF})")

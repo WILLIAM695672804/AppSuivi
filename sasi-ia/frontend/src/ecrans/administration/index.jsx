@@ -5,6 +5,7 @@ import Audit from './Audit.jsx';
 import BancEssai from './BancEssai.jsx';
 import Cameras from './Cameras.jsx';
 import Equipements from './Equipements.jsx';
+import EssaisPresentation from './EssaisPresentation.jsx';
 import Modele from './Modele.jsx';
 import MoteurSFPP from './MoteurSFPP.jsx';
 import QuestionsIA from './QuestionsIA.jsx';
@@ -20,7 +21,8 @@ export const GROUPES = [
     ['raisonnement', 'Raisonnement', Raisonnement],
     ['signatures', 'Signatures de défaillance', Signatures],
     ['questions', 'Questions de l’IA', QuestionsIA], ['essai', 'Banc d’essai', BancEssai]]],
-  ['Contrôle', [['techniques', 'Alertes techniques', AlertesTechniques],
+  ['Contrôle', [['essais', 'Essais et présentation', EssaisPresentation],
+    ['techniques', 'Alertes techniques', AlertesTechniques],
     ['audit', 'Journal d’audit', Audit]]],
 ];
 const TOUS = GROUPES.flatMap(([, liens]) => liens);

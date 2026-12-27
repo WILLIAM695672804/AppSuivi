@@ -196,6 +196,11 @@ PY
     SASI_RELAIS_JETON="$(sed -n 's/^SASI_RELAIS_JETON=//p' "$RACINE/llm/relais.env" | tail -n1)"
     export SASI_RELAIS_JETON
   fi
+  # Passerelle du jumeau Blender : jeton repris de jumeau_blender/passerelle.env.
+  if [[ -z "${SASI_PASSERELLE_JETON:-}" && -f "$RACINE/jumeau_blender/passerelle.env" ]]; then
+    SASI_PASSERELLE_JETON="$(sed -n 's/^SASI_PASSERELLE_JETON=//p' "$RACINE/jumeau_blender/passerelle.env" | tail -n1)"
+    export SASI_PASSERELLE_JETON
+  fi
 
   etape "Serveur de messages (port $port_mqtt)"
   if port_occupe "$port_mqtt"; then

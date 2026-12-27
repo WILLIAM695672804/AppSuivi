@@ -27,7 +27,7 @@ export const ROLES = {
   administrateur: {
     libelle: 'Administrateur',
     droits: ['voir', 'administrer', 'abonnements', 'maintenance', 'rapports', 'comptes',
-      'audit', 'boite_noire'],
+      'audit', 'boite_noire', 'banc_essai'],
   },
   // Maître du système : il administre, il n'exploite pas (aucun droit « voir »).
   superadmin: {
