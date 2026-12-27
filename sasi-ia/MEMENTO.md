@@ -36,6 +36,18 @@ Tout ce qui suit suppose ces raccourcis en place.
 
 Services : `api`, `connecteur`, `ia`, `alertes`, `base`, `mosquitto`, `jumeau`.
 
+## Passer en version 2 (une fois)
+
+| Commande | Rôle |
+|---|---|
+| `cd ~/AppSuivi && git pull --ff-only` | récupérer la version 2 |
+| `bash sasi-ia/outils/passer_en_v2.sh` | sauvegarde, secrets manquants, arrêt du jumeau, construction, tables nouvelles |
+| `sasi exec api python outils/comptes.py creer william --nom "William" --role superadmin` | premier compte |
+| sur le PC : `./outils/relier_poste.bash` | relier l'IA du site et la passerelle Blender au serveur |
+
+Ne pas lancer `outils/regler.sh --forcer` sur ce serveur : il changerait le mot
+de passe de la base, que la base existante refuserait.
+
 ## Mettre à jour le code
 
 | Commande | Rôle |

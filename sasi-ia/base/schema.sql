@@ -279,7 +279,14 @@ DO $$ BEGIN
             '        max(t_max)  AS t_max_max,'
             '        avg(t_moy)  AS t_moy'
             ' FROM mesure'
-            ' GROUP BY minute, equipement';
+            ' GROUP BY minute, equipement'
+            ' WITH NO DATA';
+    -- « WITH NO DATA » : TimescaleDB refuse de remplir la vue dans un bloc DO
+    -- (« cannot be executed from a function »), et l'arrêt sur erreur aurait
+    -- laissé de côté tout ce qui suit. La tâche ci-dessous la remplit.
+    PERFORM add_continuous_aggregate_policy('mesure_minute',
+        start_offset => INTERVAL '1 hour', end_offset => INTERVAL '1 minute',
+        schedule_interval => INTERVAL '1 minute', if_not_exists => TRUE);
 END $$;
 
 -- ================================================================ SFPP (multigrandeurs)
