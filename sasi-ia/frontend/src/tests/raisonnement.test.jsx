@@ -104,6 +104,35 @@ describe('administration · raisonnement', () => {
     await waitFor(() => expect(donnees.inspecter).toHaveBeenCalledWith('Awa N.'));
     expect(await screen.findByText(/Lecture des mesures/)).toBeInTheDocument();
   });
+
+  it('affiche la raison quand l’inspection échoue sur le serveur', async () => {
+    const donnees = base(ADMIN, {
+      inspection: vi.fn().mockRejectedValue(new Error('404')),
+      travail: vi.fn().mockResolvedValue({
+        id: 'T-0002', genre: 'inspection', etat: 'echec', etape: 'lecture',
+        etape_libelle: 'Lecture des mesures de fonctionnement normal', progression: 0,
+        erreur: 'FileNotFoundError : lot d’apprentissage « A » absent',
+        journal: [], duree_s: 1,
+      }),
+    });
+    afficher(Raisonnement, donnees);
+    fireEvent.click(await screen.findByText('Inspecter le modèle en service'));
+    expect(await screen.findByText(/lot d’apprentissage « A » absent/, {}, { timeout: 4000 }))
+      .toBeInTheDocument();
+    expect(screen.getByText(/Inspection impossible/)).toBeInTheDocument();
+    expect(screen.getByText('Inspecter le modèle en service')).not.toBeDisabled();
+  });
+
+  it('prévient si le serveur a oublié le travail en cours', async () => {
+    const donnees = base(ADMIN, {
+      inspection: vi.fn().mockRejectedValue(new Error('404')),
+      travail: vi.fn().mockRejectedValue(new Error('Travail inconnu')),
+    });
+    afficher(Raisonnement, donnees);
+    fireEvent.click(await screen.findByText('Inspecter le modèle en service'));
+    expect(await screen.findByText(/n’a plus de trace de cette inspection/, {}, { timeout: 4000 }))
+      .toBeInTheDocument();
+  });
 });
 
 describe('administration · banc d’essai', () => {

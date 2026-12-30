@@ -78,3 +78,6 @@ sasi-ia/jumeau_blender/resultats/
 # Données d'exploitation : retours du terrain, questions, étiquettes, bons
 sasi-ia/retours/*.json
 /Documentation SASI/
+
+# Copies locales des réglages du relais et de la passerelle (jetons)
+*.env.local

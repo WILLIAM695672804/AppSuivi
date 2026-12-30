@@ -66,6 +66,14 @@ def temps_montee_min(equipement):
 # ------------------------------------------------------------------ chargement
 def charger_lot(nom, pas_secondes=10):
     """Assemble mesures, contexte et ambiance en un seul tableau."""
+    manquants = [f"{genre}_{nom}.csv" for genre in ("mesures", "contexte", "ambiance")
+                 if not (dossier_donnees() / f"{genre}_{nom}.csv").exists()]
+    if manquants:
+        # Message lisible à l'écran (inspection, entraînement) : quoi, où, comment y remédier.
+        raise FileNotFoundError(
+            f"Lot « {nom} » absent de {dossier_donnees()} ({', '.join(manquants)}). "
+            "Générez les lots avec outils/simulateur.py <site> "
+            "(sur le serveur : sasi exec api python outils/simulateur.py brasserie).")
     mesures = pd.read_csv(dossier_donnees() / f"mesures_{nom}.csv", parse_dates=["horodatage"])
     contexte = pd.read_csv(dossier_donnees() / f"contexte_{nom}.csv", parse_dates=["horodatage"])
     ambiance = pd.read_csv(dossier_donnees() / f"ambiance_{nom}.csv", parse_dates=["horodatage"])

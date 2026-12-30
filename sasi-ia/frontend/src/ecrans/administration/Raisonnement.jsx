@@ -45,9 +45,21 @@ export default function Raisonnement() {
       D.travail(travail.id)
         .then((suite) => {
           setTravail(suite);
-          if (suite && suite.etat !== 'en cours') charger();
+          if (!suite) return;
+          // Un échec doit se voir : sans cela, l'écran retombait en silence
+          // sur « Aucune inspection disponible ».
+          if (suite.etat === 'echec') {
+            setErreur(suite.erreur || 'L’inspection a échoué sur le serveur.');
+          } else if (suite.etat !== 'en cours') {
+            charger();
+          }
         })
-        .catch(() => {});
+        .catch(() => {
+          // Travail inconnu : le serveur a redémarré pendant l'inspection.
+          setTravail(null);
+          setErreur('Le serveur n’a plus de trace de cette inspection (redémarrage probable). '
+            + 'Relancez-la.');
+        });
     }, PERIODE_SUIVI_MS);
     return () => clearInterval(minuteur);
   }, [travail, D, charger]);

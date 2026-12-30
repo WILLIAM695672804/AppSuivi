@@ -2542,8 +2542,10 @@ def historique_risque_sfpp(identifiant: str, heures: float = 6):
 @app.get("/api/sfpp/modele")
 def modele_sfpp():
     """Versions du moteur SFPP, version en service et rapport de validation."""
-    from sfpp.moteur import MoteurPredictif
-    dossier = MoteurPredictif._dossier(SITE, None)
+    # Chemin calculé ici, sans importer sfpp.moteur : celui-ci charge torch,
+    # présent dans le conteneur sfpp mais pas dans celui de l'api.
+    # Même convention que MoteurPredictif._dossier.
+    dossier = RACINE / "modeles" / f"{SITE.identifiant.lower()}_sfpp"
     registre = dossier / "versions.json"
     versions = json.loads(registre.read_text("utf-8")) if registre.exists() else []
     # le rapport du moteur SFPP, jamais celui du modèle de température du site
