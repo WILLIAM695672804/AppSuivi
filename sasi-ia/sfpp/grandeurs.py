@@ -20,6 +20,7 @@ GRANDEURS = {
     "tension_l1": ("Tension phase 1", "V", (1, 10)),
     "tension_l2": ("Tension phase 2", "V", (1, 10)),
     "tension_l3": ("Tension phase 3", "V", (1, 10)),
+    "tension": ("Tension", "V", (1, 10)),
     "vibration_rms": ("Vibration, valeur efficace", "mm/s", (1000, 25600)),
     "vib_bande_1": ("Vibration 10–30 Hz (balourd, désalignement)", "mm/s", (1000, 25600)),
     "vib_bande_2": ("Vibration 30–200 Hz (transmission, frottement)", "mm/s", (1000, 25600)),

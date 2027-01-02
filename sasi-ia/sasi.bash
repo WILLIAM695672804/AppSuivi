@@ -33,7 +33,7 @@ cd "$RACINE"
 PYTHON="$RACINE/venv/bin/python"
 JOURNAUX="$RACINE/journaux"
 PIDS="$JOURNAUX/pids"
-SERVICES=(mosquitto connecteur ia alertes api jumeau)
+SERVICES=(mosquitto connecteur ia alertes sfpp api jumeau)
 
 # ---------------------------------------------------------------- affichage
 if [[ -t 1 ]]; then
@@ -189,6 +189,8 @@ PY
   # Sans HTTPS, un cookie « sécurisé » n'est pas renvoyé sur le réseau local :
   # la connexion échouerait. En production, le frontal HTTPS le rétablit.
   export SASI_COOKIE_SECURE=0
+  # Double authentification suspendue sur le poste : SASI_DOUBLE_AUTH=1 ./sasi.bash la rétablit
+  export SASI_DOUBLE_AUTH="${SASI_DOUBLE_AUTH:-0}"
   export PYTHONUNBUFFERED=1
   # IA du site : le jeton du relais est repris de llm/relais.env, s'il existe,
   # pour que le LLM de ce poste puisse répondre au serveur local.
@@ -242,6 +244,21 @@ PY
     etape "Arrêt de ce qui a démarré"
     tout_arreter
     exit 1
+  fi
+
+  # Moteur prédictif multigrandeurs : lancé si un modèle existe pour ce site
+  # (./venv/bin/python lancer_sfpp.py --site <site> --en-service). Sur un site
+  # simulé « par plage », il produit aussi les grandeurs des capteurs virtuels.
+  local identifiant
+  identifiant="$("$PYTHON" -c "import json,sys; print(json.load(open('sites/'+sys.argv[1]+'.json'))['site']['id'].lower())" "$site" 2>/dev/null || true)"
+  if [[ -n "$identifiant" && -f "modeles/${identifiant}_sfpp/versions.json" ]]; then
+    lancer sfpp "-m sfpp.service" "$PYTHON" -m sfpp.service
+    for _ in $(seq 1 40); do grep -q "Service SFPP prêt" "$JOURNAUX/sfpp.log" 2>/dev/null && break
+      en_marche sfpp || break; sleep 0.5; done
+    if grep -q "Service SFPP prêt" "$JOURNAUX/sfpp.log" 2>/dev/null; then ok "moteur prédictif (risque à 5, 15 et 30 min)"
+    else montrer_echec sfpp; avert "le système tourne sans le moteur prédictif"; fi
+  else
+    avert "moteur prédictif absent : aucun modèle pour ce site (lancer_sfpp.py --site $site --en-service)"
   fi
 
   if (( jumeau )); then

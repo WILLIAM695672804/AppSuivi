@@ -34,11 +34,16 @@ from sfpp.moteur import ModeleEquipement, MoteurPredictif, a_la_minute
 RACINE = Path(__file__).resolve().parent
 
 
-def campagnes(site, nombre, jours, graine, journal):
+def campagnes(site, nombre, jours, graine, journal, premiere=0):
+    """Campagnes C<premiere+1> à C<premiere+nombre> ; la campagne k a la graine graine + k - premiere.
+
+    premiere : rang de la première campagne, pour qu'une génération nouvelle
+    numérote ses campagnes à la suite des précédentes (méthode des générations).
+    """
     produites = []
-    for k in range(nombre):
+    for k in range(premiere, premiere + nombre):
         debut = f"2026-{1 + (k * jours // 30) % 12:02d}-01T00:00:00"
-        plan = jumeau.planifier(site, f"C{k + 1:02d}", jours=jours, graine=graine + k, debut=debut,
+        plan = jumeau.planifier(site, f"C{k + 1:02d}", jours=jours, graine=graine + k - premiere, debut=debut,
                                 defauts_par_equipement=max(4, jours // 5), part_vers_feu=0.6,
                                 feux_min=1)
         resultats = jumeau.simuler(site, plan)

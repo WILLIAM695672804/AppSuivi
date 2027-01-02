@@ -16,6 +16,7 @@ Produit dans donnees/simule/ :
 
 import csv
 import math
+import os
 import random
 import sys
 from datetime import datetime, timedelta
@@ -97,6 +98,47 @@ def pannes_lot_b(debut):
     return pannes
 
 
+def pannes_aleatoires(debut, jours, graine, nombre=60, prefixe="N"):
+    """Pannes tirées au hasard, pour un examen neuf (méthode des générations).
+
+    Chaque panne part d'un modèle de « pannes_exemple » (équipement et type
+    plausibles), puis sa durée, son intensité, son jour et son heure sont
+    tirés avec la graine. Deux pannes d'un même équipement sont séparées d'au
+    moins 4 heures, pour que le retour à la normale ne se confonde pas.
+    """
+    if SITE is None:
+        charger_site()
+    modeles = SITE.donnees.get("pannes_exemple", [])
+    if not modeles:
+        return []
+    alea = random.Random(graine)
+    pannes, occupe = [], {}
+    essais = 0
+    while len(pannes) < nombre and essais < nombre * 200:
+        essais += 1
+        m = alea.choice(modeles)
+        duree_h = round(m["duree_h"] * alea.uniform(0.7, 1.3), 2)
+        intensite = round(m["intensite"] * alea.uniform(0.8, 1.2), 3)
+        depart = debut + timedelta(days=alea.randrange(max(jours - 1, 1)),
+                                   hours=round(alea.uniform(0, 24), 2))
+        fin = depart + timedelta(hours=duree_h)
+        if fin > debut + timedelta(days=jours):
+            continue
+        marge = timedelta(hours=4)
+        if any(depart < f + marge and d < fin + marge for d, f in occupe.get(m["equipement"], [])):
+            continue
+        occupe.setdefault(m["equipement"], []).append((depart, fin))
+        pannes.append((m["equipement"], m["type"], depart, fin, intensite))
+    pannes.sort(key=lambda p: p[2])
+    return [(f"{prefixe}-{k:02d}", e, ty, d, f, i) for k, (e, ty, d, f, i) in enumerate(pannes, 1)]
+
+
+def lot_fige(nom):
+    """Un lot figé (génération déjà archivée) est en lecture seule : on ne le réécrit pas."""
+    chemin = SORTIE / f"mesures_{nom}.csv"
+    return chemin.exists() and not os.access(chemin, os.W_OK)
+
+
 def supplement_panne(panne, instant):
     """Chaleur ajoutée par une panne, en °C.
 
@@ -145,6 +187,9 @@ def supplement_panne(panne, instant):
 
 # ----------------------------------------------------------------- simulation
 def simuler(nom, debut, jours, pannes=(), graine=20260120):
+    if lot_fige(nom):
+        print(f"  Lot {nom} : figé (génération archivée), conservé tel quel")
+        return
     alea = random.Random(graine)
     SORTIE.mkdir(parents=True, exist_ok=True)
     liste = equipements()

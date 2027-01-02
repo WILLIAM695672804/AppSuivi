@@ -205,25 +205,33 @@ class ModeleEnService:
         LightGBM la calcule lui-même ; la dernière colonne est la valeur de
         départ du modèle, que l'explication ignore.
         """
+        if hasattr(valeurs, "columns"):
+            # tableau (chaîne d'évaluation, banc de non-régression) : une ligne
+            # de contributions par mesure, comme le modèle d'entraînement
+            return self.booster.predict(valeurs[self.entrees].to_numpy(), pred_contrib=True)
         return self.booster.predict(self._ligne(valeurs), pred_contrib=True)[0]
 
     def _ligne(self, valeurs):
         return [[float(valeurs.get(nom, 0.0)) for nom in self.entrees]]
 
 
-def charger_seuils(site):
-    """Seuils par zone du modèle en service ; {} si la version n'en a pas."""
-    fiche = dossier(site) / "modeles.json"
+def charger_seuils(site, version=None):
+    """Seuils par zone du modèle en service (ou d'une version) ; {} s'il n'y en a pas."""
+    fiche = (dossier_versions(site) / version if version else dossier(site)) / "modeles.json"
     if not fiche.exists():
         return {}
     return json.loads(fiche.read_text(encoding="utf-8")).get("seuils", {}) or {}
 
 
-def charger(site):
-    """Renvoie (modeles par famille, calibrages par équipement)."""
+def charger(site, version=None):
+    """Renvoie (modeles par famille, calibrages par équipement).
+
+    version : une version archivée (« v21 ») ; None = la version en service.
+    Le banc de non-régression s'en sert pour rejouer un ancien modèle.
+    """
     import lightgbm as lgb
 
-    cible = dossier(site)
+    cible = dossier_versions(site) / version if version else dossier(site)
     fiche = cible / "modeles.json"
     if not fiche.exists():
         raise FileNotFoundError(

@@ -1,6 +1,78 @@
 {
-  "en_service": "v21",
+  "en_service": "v24",
   "versions": [
+    {
+      "version": "v24",
+      "entraine_le": "2026-12-30T20:02:33",
+      "familles": [
+        "ARM",
+        "CHD",
+        "MOT",
+        "POM",
+        "RES"
+      ],
+      "erreurs": {
+        "ARM": 0.27948179418479113,
+        "CHD": 0.3910854549017207,
+        "MOT": 0.2710748035162957,
+        "POM": 0.2699448322098591,
+        "RES": 0.29366425563623844
+      },
+      "erreur_moyenne": 0.301050228089781,
+      "periode": "05/01/2026 au 07/08/2026",
+      "mesures": 2203200,
+      "evaluation": null,
+      "retours": 0,
+      "en_service": true
+    },
+    {
+      "version": "v23",
+      "entraine_le": "2026-12-30T17:58:23",
+      "familles": [
+        "ARM",
+        "CHD",
+        "MOT",
+        "POM",
+        "RES"
+      ],
+      "erreurs": {
+        "ARM": 0.28061967327586523,
+        "CHD": 0.38556237696631845,
+        "MOT": 0.27317857532337203,
+        "POM": 0.26829622361656225,
+        "RES": 0.29375443513348976
+      },
+      "erreur_moyenne": 0.30028225686312154,
+      "periode": "05/01/2026 au 25/05/2026",
+      "mesures": 1468800,
+      "evaluation": null,
+      "retours": 0,
+      "en_service": false
+    },
+    {
+      "version": "v22",
+      "entraine_le": "2026-12-30T15:56:47",
+      "familles": [
+        "ARM",
+        "CHD",
+        "MOT",
+        "POM",
+        "RES"
+      ],
+      "erreurs": {
+        "ARM": 0.280375984559557,
+        "CHD": 0.41534711986611955,
+        "MOT": 0.27647676627351525,
+        "POM": 0.29109357911474254,
+        "RES": 0.4850269679719158
+      },
+      "erreur_moyenne": 0.34966408355717,
+      "periode": null,
+      "mesures": null,
+      "evaluation": null,
+      "retours": 0,
+      "en_service": false
+    },
     {
       "version": "v21",
       "entraine_le": "2026-11-23T23:53:58",
@@ -23,7 +95,7 @@
       "mesures": null,
       "evaluation": null,
       "retours": 0,
-      "en_service": true
+      "en_service": false
     },
     {
       "version": "v20",

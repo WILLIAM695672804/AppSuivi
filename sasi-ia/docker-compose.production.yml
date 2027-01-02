@@ -38,6 +38,8 @@ x-python: &python
     SASI_PASSERELLE_JETON: ${SASI_PASSERELLE_JETON:-}
     # 0 : site en exploitation réelle, ni banc d'essai ni présentation
     SASI_BANC_ESSAI: ${SASI_BANC_ESSAI:-1}
+    # 0 : double authentification suspendue (phase d'essai) ; 1 en exploitation
+    SASI_DOUBLE_AUTH: ${SASI_DOUBLE_AUTH:-1}
     # Liaison GMAO (sfpp/gmao.py) : journal, webhook ou odoo
     SASI_GMAO: ${SASI_GMAO:-journal}
     SASI_GMAO_URL: ${SASI_GMAO_URL:-}
@@ -76,10 +78,14 @@ x-python: &python
     mosquitto: {condition: service_started}
   restart: unless-stopped
 
+# Plafonds de mémoire : le serveur (4 Go) héberge d'autres applications. Un
+# conteneur SASI qui les dépasse est arrêté puis relancé, sans menacer les voisins.
+
 services:
 
   mosquitto:                      # serveur de messages, compte obligatoire
     image: eclipse-mosquitto:2
+    mem_limit: 64m
     networks: [interne]
     volumes:
       - ./config/mosquitto.production.conf:/mosquitto/config/mosquitto.conf:ro
@@ -90,6 +96,7 @@ services:
 
   base:                           # PostgreSQL + TimescaleDB
     image: timescale/timescaledb:latest-pg16
+    mem_limit: 512m
     networks: [interne]
     environment:
       POSTGRES_USER: sasi
@@ -110,6 +117,7 @@ services:
     build:
       context: .
       dockerfile: config/Dockerfile.api
+    mem_limit: 512m
     environment: *environnement
     volumes: *volumes_travail
     depends_on:
@@ -125,14 +133,17 @@ services:
   connecteur:                     # réception, contrôles, enregistrement
     <<: *python
     command: python -m connecteur.main
+    mem_limit: 160m
 
   ia:                             # température attendue, signaux, niveaux
     <<: *python
     command: python -m ia.service
+    mem_limit: 384m
 
   alertes:                        # vie des alertes, escalade, notifications
     <<: *python
     command: python -m alertes.service
+    mem_limit: 192m
     # Les SMS demandent le modem 4G, qui est sur le site, non sur le serveur :
     # en ligne, l'escalade s'arrête aux notifications de l'application.
 
@@ -142,6 +153,9 @@ services:
       context: .
       dockerfile: config/Dockerfile.sfpp
     command: python -m sfpp.service
+    mem_limit: 900m               # PyTorch : environ 500 Mo en inférence
+    # Sur la brasserie simulée, il produit aussi les grandeurs des capteurs
+    # virtuels (sfpp/capteurs_virtuels.py) ; sur un site réel : SASI_CAPTEURS_VIRTUELS=0.
     profiles: ["sfpp"]            # docker compose --profile sfpp up -d
 
   grafana:                        # hypervision : séries et prédictions (lecture seule)

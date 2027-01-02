@@ -34,6 +34,7 @@ BORNES = {
     "courant_l3": (0, 5000), "tension_l1": (0, 1000), "tension_l2": (0, 1000),
     "tension_l3": (0, 1000), "vibration_rms": (0, 200), "vitesse": (0, 10000),
     "co": (0, 5000), "humidite": (0, 100), "fumee": (0, 100),
+    "tension": (0, 1000), "pression": (0, 100), "gaz": (0, 100),
 }
 TROU_MAX_POINTS = 3            # au-delà, on ne bouche pas les trous : la donnée manque
 FENETRES_MIN = (1, 5, 15)

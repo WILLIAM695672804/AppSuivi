@@ -158,7 +158,7 @@ def decoder_message(charge):
 def principal():
     """Passerelle du boîtier SFPP : capteurs → file persistante → serveur central.
 
-        SASI_SITE=sfpp_pilote SASI_CENTRAL_HOTE=… ./venv/bin/python -m sfpp.acquisition.passerelle
+        SASI_SITE=brasserie SASI_CENTRAL_HOTE=… ./venv/bin/python -m sfpp.acquisition.passerelle
 
     Contrôle l'horloge au démarrage puis toutes les heures (SASI_NTP, défaut
     pool.ntp.org) : un écart hors tolérance part en alerte technique.
@@ -174,7 +174,7 @@ def principal():
     from sfpp.acquisition import horloge
 
     racine = Path(__file__).resolve().parents[2]
-    site = Site.charger(os.environ.get("SASI_SITE", "sfpp_pilote"))
+    site = Site.charger(os.environ.get("SASI_SITE", "brasserie"))
     file = FileAttente(os.environ.get("SASI_FILE_ATTENTE", racine / "journaux" / "passerelle.sqlite"))
     porte = Passerelle(site, file)
     central = _client_central()

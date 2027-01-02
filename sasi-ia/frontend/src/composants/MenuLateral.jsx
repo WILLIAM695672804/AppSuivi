@@ -27,7 +27,7 @@ const ICONES = {
 export const GROUPES = [
   ['Surveiller', [['tableau', 'Tableau de bord', null], ['suivi', 'Suivi des températures', null],
     ['images', 'Images thermiques', null], ['risque', 'Risque incendie', null],
-    ['mesures', 'Mesures du pilote', null]]],
+    ['mesures', 'Mesures multigrandeurs', null]]],
   ['Agir', [['alertes', 'Alertes', null], ['equipements', 'Équipements', null],
     ['interventions', 'Interventions', null], ['permis', 'Permis de feu', null],
     ['discussion', 'Discussion avec l’IA', null], ['assistant', 'Recherche documentaire', null]]],

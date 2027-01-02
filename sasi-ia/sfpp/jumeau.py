@@ -43,6 +43,7 @@ import numpy as np
 import pandas as pd
 from scipy.signal import lfilter
 
+from sfpp import physique_plage
 from sfpp.grandeurs import HORIZONS_MIN
 
 RACINE = Path(__file__).resolve().parents[1]
@@ -63,6 +64,8 @@ PERTURBATIONS = {
     "SIL": ("variation_humidite", "remplissage", "poussiere"),
 }
 # Durée typique (h) de montée d'un défaut jusqu'à sa sévérité 1.
+# Les familles d'un site décrit « par plage » (brasserie) ont leurs propres
+# défauts et perturbations, ajoutés plus bas (sfpp/physique_plage.py).
 DUREES_DEFAUT_H = {
     "surcharge": (2, 6), "mauvais_contact": (6, 30), "desequilibre_phase": (4, 12),
     "defaut_roulement": (24, 96), "desalignement": (12, 48), "frottement": (2, 8),
@@ -73,6 +76,33 @@ DUREES_PERTURBATION_MIN = {
     "demarrages": (20, 90), "poussiere": (10, 60), "variation_humidite": (180, 720),
     "remplissage": (60, 240),
 }
+
+
+DUREES_DEFAUT_H = {**DUREES_DEFAUT_H, **physique_plage.DUREES_DEFAUT_H}
+DUREES_PERTURBATION_MIN = {**DUREES_PERTURBATION_MIN, **physique_plage.DUREES_PERTURBATION_MIN}
+
+
+def par_plage(site):
+    """Vrai si le site décrit ses équipements par plages (physique_plage), non par grandeurs nominales."""
+    return site.donnees.get("physique") == "plage"
+
+
+def defauts_de(site, famille):
+    return (physique_plage.DEFAUTS if par_plage(site) else DEFAUTS)[famille]
+
+
+def perturbations_de(site, famille):
+    return (physique_plage.PERTURBATIONS if par_plage(site) else PERTURBATIONS)[famille]
+
+
+def facteur_calendaire(site, identifiant):
+    """Rapport entre durée calendaire et temps de marche (les défauts ne progressent qu'en marche)."""
+    if not par_plage(site):
+        return 1.6 if site.famille(identifiant) in ("ARM", "MOT") else 1.0
+    regle = site.planning.get(site.equipements[identifiant].get("activite"), {})
+    heures = max(0.5, regle.get("fin", 24) - regle.get("debut", 0))
+    jours = 7 if regle.get("jours") == "tous" else 6
+    return max(1.0, 24 / heures * 7 / jours)
 
 
 @dataclass
@@ -376,12 +406,17 @@ def _simuler_une_passe(site, fiche, t, propres, graine, ambiance):
     famille = fiche["famille"]
     t_amb, hum_amb = ambiance if ambiance is not None else climat(site, t, alea)
     marche, charge = planning(site, fiche.get("activite"), t)
+    plage = par_plage(site)
     for d in propres:
         if not d.perturbation:
-            d._severite = d.severite(t, marche if famille in ("ARM", "MOT") else None)
+            en_marche = plage or famille in ("ARM", "MOT")
+            d._severite = d.severite(t, marche if en_marche else None)
     defauts = [s for s in propres if not s.perturbation]
     perturbations = [s for s in propres if s.perturbation]
-    if famille == "ARM":
+    if plage:
+        mesures, point_chaud, charge = physique_plage.simuler(
+            site, fiche, t, marche, charge, t_amb, hum_amb, defauts, perturbations, alea)
+    elif famille == "ARM":
         mesures, point_chaud, charge = _arm(fiche, t, marche, charge, t_amb, defauts,
                                             perturbations, alea)
     elif famille == "MOT":
@@ -409,7 +444,7 @@ def _etiqueter(tableau, fiche, t, defauts, perturbations, point_chaud, alea):
     scenario = np.array([""] * n, dtype=object)
     exclu = np.zeros(n, dtype=bool)
     instants_feu = []
-    seuil = fiche["critere_feu"]["seuil"]
+    seuil = physique_plage.seuil_feu(fiche)
     for p in perturbations:
         actif = p.actif(t)
         if p.type == "remplissage":
@@ -484,14 +519,15 @@ def planifier(site, nom, jours=30, graine=1, debut="2026-06-01T00:00:00",
             return all(b + 6 * 3600 < x or a > y + 6 * 3600 for x, y in occupe)
 
         for rang in range(defauts_par_equipement):
-            type_ = DEFAUTS[famille][rang % len(DEFAUTS[famille])]
+            types = defauts_de(site, famille)
+            type_ = types[rang % len(types)]
             bas, haut = DUREES_DEFAUT_H[type_]
             deja = sum(1 for x in scenarios if x.equipement == identifiant and x.vers_feu)
             for _ in range(200):
                 duree = alea.uniform(bas, haut) * 3600
                 vers_feu = bool(alea.random() < part_vers_feu) or deja < feux_min
                 # en temps de marche : ~16 h par jour ouvré, d'où l'allongement calendaire
-                calendaire = 1.6 if famille in ("ARM", "MOT") else 1.0
+                calendaire = facteur_calendaire(site, identifiant)
                 etendue = duree * (1.8 if vers_feu else 1.3) * calendaire + EXCLUSION_H * 3600
                 marge = min(86400, jours * 86400 * 0.1)
                 if etendue > jours * 86400 * 0.6 or jours * 86400 - etendue <= marge:
@@ -504,7 +540,8 @@ def planifier(site, nom, jours=30, graine=1, debut="2026-06-01T00:00:00",
                                               id=f"{identifiant}-D{rang + 1:02d}"))
                     break
         for rang in range(perturbations_par_equipement):
-            type_ = PERTURBATIONS[famille][rang % len(PERTURBATIONS[famille])]
+            types = perturbations_de(site, famille)
+            type_ = types[rang % len(types)]
             bas, haut = DUREES_PERTURBATION_MIN[type_]
             for _ in range(200):
                 duree = alea.uniform(bas, haut) * 60

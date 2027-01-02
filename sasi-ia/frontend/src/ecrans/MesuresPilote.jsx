@@ -23,6 +23,7 @@ export const GRANDEURS = {
   tension_l1: ['Tension, phase 1', 'V', '1 à 10 Hz'],
   tension_l2: ['Tension, phase 2', 'V', '1 à 10 Hz'],
   tension_l3: ['Tension, phase 3', 'V', '1 à 10 Hz'],
+  tension: ['Tension', 'V', '1 à 10 Hz'],
   vibration_rms: ['Vibration efficace', 'mm/s', '1 à 25,6 kHz au boîtier'],
   vib_bande_1: ['Vibration 10–30 Hz', 'mm/s', '1 à 25,6 kHz au boîtier'],
   vib_bande_2: ['Vibration 30–200 Hz', 'mm/s', '1 à 25,6 kHz au boîtier'],
@@ -62,7 +63,7 @@ export function variation(historique, grandeur) {
   return dernier.grandeurs[grandeur] - ancien.grandeurs[grandeur];
 }
 
-/** Mesures brutes des équipements instrumentés du site pilote (moteur SFPP). */
+/** Mesures brutes des équipements instrumentés (moteur prédictif multigrandeurs). */
 export default function MesuresPilote() {
   const D = useDonnees();
   const [etat, setEtat] = useState(null);
@@ -96,7 +97,7 @@ export default function MesuresPilote() {
 
   const titre = (
     <div className="titre">
-      <h1>Mesures du pilote</h1>
+      <h1>Mesures multigrandeurs</h1>
       <span className="sous">grandeurs physiques des équipements instrumentés</span>
       {instrumentes.length > 1 && (
         <div className="fin">
@@ -114,9 +115,9 @@ export default function MesuresPilote() {
       <div className="ecran">
         {titre}
         <EmptyState title="Aucun équipement instrumenté ne transmet" tone="neutral">
-          Cet écran montre les grandeurs reçues par le moteur prédictif SFPP : courants,
-          vibration par bande, températures de palier. Il se remplit dès que les capteurs
-          multigrandeurs d’un site pilote sont raccordés et que le service « python -m sfpp.service »
+          Cet écran montre les grandeurs reçues par le moteur prédictif : courants, tensions,
+          vibration par bande, pression, CO, gaz, fumée. Il se remplit dès que les capteurs
+          multigrandeurs (réels ou virtuels) transmettent et que le service « python -m sfpp.service »
           tourne.
         </EmptyState>
       </div>

@@ -165,13 +165,33 @@ def ajouter_entrees(tableau):
 
 
 # ------------------------------------------------------------------ modèles
+COLONNE_LOT = "_lot"          # présente quand plusieurs lots sains sont réunis
+
+
+def par_lot(tableau):
+    """Les sous-tableaux de chaque lot (un seul s'il n'y a pas de colonne de lot)."""
+    if COLONNE_LOT not in tableau:
+        return [tableau]
+    return [t for _, t in tableau.groupby(COLONNE_LOT, sort=False)]
+
+
+def decouper_par_lot(tableau):
+    """Découpe chronologique appliquée lot par lot, puis réunie.
+
+    Avec un seul lot, identique à entrainement.decouper_par_date. Avec plusieurs,
+    chaque lot garde sa propre fin pour le réglage et le test : la fin du lot le
+    plus ancien n'est jamais apprise, si bien que le calibrage peut s'y appuyer.
+    """
+    parts = [entrainement.decouper_par_date(t.sort_values("horodatage")) for t in par_lot(tableau)]
+    return tuple(pd.concat([p[k] for p in parts]) for k in range(3))
+
+
 def entrainer_par_famille(lot_a):
     """Un modèle par famille, entraîné uniquement sur du fonctionnement normal."""
     modeles, erreurs = {}, {}
     for nom_famille in sorted({famille(e) for e in lot_a["equipement"].unique()}):
         sous_ensemble = lot_a[lot_a["equipement"].map(famille) == nom_famille]
-        apprentissage, reglage, test = entrainement.decouper_par_date(
-            sous_ensemble.sort_values("horodatage"))
+        apprentissage, reglage, test = decouper_par_lot(sous_ensemble)
         modele = entrainement.entrainer(apprentissage, reglage, ENTREES, cible="t_max")
         erreur = entrainement.erreur_moyenne(modele, test, ENTREES, cible="t_max")
         modeles[nom_famille] = modele
@@ -198,6 +218,26 @@ def regime(tableau):
 
 
 def calibrer_par_equipement(lot_a, modeles, part_reservee=0.30):
+    """Décalage et dispersion par équipement ; plusieurs lots : le plus prudent.
+
+    Chaque lot est calibré sur sa propre fin. La dispersion retenue est la plus
+    forte observée d'un lot à l'autre, le décalage la médiane des lots : le seuil
+    tient ainsi sur chacune des périodes, pas seulement sur la plus récente.
+    """
+    lots = par_lot(lot_a)
+    if len(lots) == 1:
+        return _calibrer_un_lot(lots[0], modeles, part_reservee)
+    fiches = [_calibrer_un_lot(t, modeles, part_reservee) for t in lots]
+    calibrages = {}
+    for equipement in fiches[-1]:
+        calibrages[equipement] = {
+            r: {"biais": float(np.median([f[equipement][r]["biais"] for f in fiches if equipement in f])),
+                "dispersion": max(f[equipement][r]["dispersion"] for f in fiches if equipement in f)}
+            for r in ("etabli", "transitoire")}
+    return calibrages
+
+
+def _calibrer_un_lot(lot_a, modeles, part_reservee=0.30):
     """Décalage et dispersion propres à chaque équipement et à chaque régime.
 
     Le calibrage n'utilise que la fin du lot A, jamais vue à l'entraînement.
@@ -240,6 +280,20 @@ def calibrer_seuils(lot_a, modeles, calibrages, objectif=None, part_reservee=0.3
     from ia import seuils as module_seuils
 
     objectif = SITE.objectif_fausses_alertes() if objectif is None else objectif
+    lots = par_lot(lot_a)
+    if len(lots) > 1:
+        # Chaque lot fixe ses seuils sur sa propre fin ; on retient, zone par
+        # zone, le plus élevé : l'objectif de fausses alertes tient sur chaque période.
+        fiches = [calibrer_seuils(t.drop(columns=[COLONNE_LOT]), modeles, calibrages,
+                                  objectif, part_reservee) for t in lots]
+        retenu = {}
+        for fiche in fiches:
+            for zone, s in fiche.items():
+                if zone not in retenu or s["facteur"] > retenu[zone]["facteur"]:
+                    retenu[zone] = dict(s)
+        for zone, s in retenu.items():
+            s["lots_calibrage"] = len(lots)
+        return retenu
     lot_a = lot_a.sort_values("horodatage")
     debut_reserve = lot_a["horodatage"].quantile(1 - part_reservee)
     reserve = lot_a[lot_a["horodatage"] >= debut_reserve]

@@ -99,7 +99,59 @@
       "criticite": 2,
       "action": null,
       "seuil_inspection": 70,
-      "seuil_urgence": 80
+      "seuil_urgence": 80,
+      "nominal": {
+        "courant_a": 30,
+        "tension_v": 400,
+        "vitesse_tr_min": 1480,
+        "vibration_mm_s": 1.4
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 160
+      },
+      "capteurs": [
+        {
+          "id": "Z1-ELV-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-ELV-01-02",
+          "grandeur": "temperature_palier",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-ELV-01-03",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "pince_courant",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-ELV-01-04",
+          "grandeur": "vitesse",
+          "unite": "tr/min",
+          "type": "codeur",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-ELV-01-05",
+          "grandeur": "vibration_rms",
+          "unite": "mm/s",
+          "type": "accelerometre",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z1-VIS-01",
@@ -114,7 +166,59 @@
       "criticite": 2,
       "action": null,
       "seuil_inspection": 70,
-      "seuil_urgence": 80
+      "seuil_urgence": 80,
+      "nominal": {
+        "courant_a": 18,
+        "tension_v": 400,
+        "vitesse_tr_min": 1480,
+        "vibration_mm_s": 1.4
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 160
+      },
+      "capteurs": [
+        {
+          "id": "Z1-VIS-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-VIS-01-02",
+          "grandeur": "temperature_palier",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-VIS-01-03",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "pince_courant",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-VIS-01-04",
+          "grandeur": "vitesse",
+          "unite": "tr/min",
+          "type": "codeur",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-VIS-01-05",
+          "grandeur": "vibration_rms",
+          "unite": "mm/s",
+          "type": "accelerometre",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z1-MOU-01",
@@ -130,7 +234,59 @@
       "action": null,
       "seuil_inspection": 35,
       "seuil_urgence": 40,
-      "remarque": "À vérifier : une plage de 20 à 35 °C est à peine au-dessus de l'ambiance de Douala (jusqu'à 33 °C) ; le seuil de 35 °C risque de se déclencher par forte chaleur."
+      "remarque": "À vérifier : une plage de 20 à 35 °C est à peine au-dessus de l'ambiance de Douala (jusqu'à 33 °C) ; le seuil de 35 °C risque de se déclencher par forte chaleur.",
+      "nominal": {
+        "courant_a": 45,
+        "tension_v": 400,
+        "vitesse_tr_min": 1480,
+        "vibration_mm_s": 1.4
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 150
+      },
+      "capteurs": [
+        {
+          "id": "Z1-MOU-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-MOU-01-02",
+          "grandeur": "temperature_palier",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-MOU-01-03",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "pince_courant",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-MOU-01-04",
+          "grandeur": "vitesse",
+          "unite": "tr/min",
+          "type": "codeur",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z1-MOU-01-05",
+          "grandeur": "vibration_rms",
+          "unite": "mm/s",
+          "type": "accelerometre",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z2-CHE-01",
@@ -145,7 +301,57 @@
       "criticite": 2,
       "action": null,
       "seuil_inspection": 280,
-      "seuil_urgence": 300
+      "seuil_urgence": 300,
+      "nominal": {
+        "pression_bar": 1.5,
+        "co_ppm": 6
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 380
+      },
+      "capteurs": [
+        {
+          "id": "Z2-CHE-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z2-CHE-01-02",
+          "grandeur": "temperature",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z2-CHE-01-03",
+          "grandeur": "pression",
+          "unite": "bar",
+          "type": "capteur_pression",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z2-CHE-01-04",
+          "grandeur": "co",
+          "unite": "ppm",
+          "type": "detecteur_co",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z2-CHE-01-05",
+          "grandeur": "fumee",
+          "unite": "%/m",
+          "type": "detecteur_fumee",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z3-GFG-01",
@@ -159,7 +365,67 @@
       "temps_montee_min": 60,
       "criticite": 3,
       "action": "Contrôler le compresseur frigorifique et le circuit de glycol ; vérifier la charge en fluide.",
-      "remarque": "Valeur nominale −7 °C. Le seuil du document (≤ −10 °C, risque de gel) est un seuil bas : la version 1 ne surveille que les échauffements."
+      "remarque": "Valeur nominale −7 °C. Le seuil du document (≤ −10 °C, risque de gel) est un seuil bas : la version 1 ne surveille que les échauffements.",
+      "nominal": {
+        "courant_a": 35,
+        "vibration_mm_s": 1.8,
+        "pression_bar": 12.0,
+        "gaz_lie": 0.0
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 80
+      },
+      "capteurs": [
+        {
+          "id": "Z3-GFG-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-GFG-01-02",
+          "grandeur": "temperature_palier",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-GFG-01-03",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "pince_courant",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-GFG-01-04",
+          "grandeur": "vibration_rms",
+          "unite": "mm/s",
+          "type": "accelerometre",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-GFG-01-05",
+          "grandeur": "pression",
+          "unite": "bar",
+          "type": "capteur_pression",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-GFG-01-06",
+          "grandeur": "gaz",
+          "unite": "%LIE",
+          "type": "detecteur_gaz",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z3-PTR-01",
@@ -173,7 +439,67 @@
       "temps_montee_min": 22,
       "criticite": 1,
       "action": null,
-      "remarque": "À vérifier : le document indique −7 °C, valeur de la jaquette glycol, peu probable pour un moteur de pompe. Valeurs précédentes conservées."
+      "remarque": "À vérifier : le document indique −7 °C, valeur de la jaquette glycol, peu probable pour un moteur de pompe. Valeurs précédentes conservées.",
+      "nominal": {
+        "courant_a": 15,
+        "vibration_mm_s": 1.8,
+        "pression_bar": 4.0,
+        "gaz_lie": 0.0
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 140
+      },
+      "capteurs": [
+        {
+          "id": "Z3-PTR-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-PTR-01-02",
+          "grandeur": "temperature_palier",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-PTR-01-03",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "pince_courant",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-PTR-01-04",
+          "grandeur": "vibration_rms",
+          "unite": "mm/s",
+          "type": "accelerometre",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-PTR-01-05",
+          "grandeur": "pression",
+          "unite": "bar",
+          "type": "capteur_pression",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z3-PTR-01-06",
+          "grandeur": "gaz",
+          "unite": "%LIE",
+          "type": "detecteur_gaz",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z4-CHV-01",
@@ -189,7 +515,57 @@
       "action": "Contrôler le brûleur, la régulation et l'évacuation des fumées.",
       "seuil_inspection": 240,
       "seuil_urgence": 245,
-      "remarque": "Plage de 100 à 540 °C selon la pression ; seuils fixés à 10 et 15 °C au-dessus de la valeur nominale, comme l'indique le document."
+      "remarque": "Plage de 100 à 540 °C selon la pression ; seuils fixés à 10 et 15 °C au-dessus de la valeur nominale, comme l'indique le document.",
+      "nominal": {
+        "pression_bar": 10.0,
+        "co_ppm": 10
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 330
+      },
+      "capteurs": [
+        {
+          "id": "Z4-CHV-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-CHV-01-02",
+          "grandeur": "temperature",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-CHV-01-03",
+          "grandeur": "pression",
+          "unite": "bar",
+          "type": "capteur_pression",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-CHV-01-04",
+          "grandeur": "co",
+          "unite": "ppm",
+          "type": "detecteur_co",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-CHV-01-05",
+          "grandeur": "fumee",
+          "unite": "%/m",
+          "type": "detecteur_fumee",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z4-ARM-01-A",
@@ -205,7 +581,49 @@
       "action": null,
       "seuil_inspection": 50,
       "seuil_urgence": 65,
-      "remarque": "À vérifier : une armoire ne peut pas être plus froide que l'air de la chaufferie (31 à 40 °C) ; plage probablement relevée dans un local plus frais."
+      "remarque": "À vérifier : une armoire ne peut pas être plus froide que l'air de la chaufferie (31 à 40 °C) ; plage probablement relevée dans un local plus frais.",
+      "nominal": {
+        "courant_a": 250,
+        "tension_v": 230
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 140
+      },
+      "capteurs": [
+        {
+          "id": "Z4-ARM-01-A-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-ARM-01-A-02",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "tore",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-ARM-01-A-03",
+          "grandeur": "tension",
+          "unite": "V",
+          "type": "transformateur_tension",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-ARM-01-A-04",
+          "grandeur": "fumee",
+          "unite": "%/m",
+          "type": "detecteur_fumee",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z4-ARM-01-B",
@@ -220,7 +638,49 @@
       "criticite": 3,
       "action": null,
       "seuil_inspection": 50,
-      "seuil_urgence": 65
+      "seuil_urgence": 65,
+      "nominal": {
+        "courant_a": 250,
+        "tension_v": 230
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 140
+      },
+      "capteurs": [
+        {
+          "id": "Z4-ARM-01-B-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-ARM-01-B-02",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "tore",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-ARM-01-B-03",
+          "grandeur": "tension",
+          "unite": "V",
+          "type": "transformateur_tension",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-ARM-01-B-04",
+          "grandeur": "fumee",
+          "unite": "%/m",
+          "type": "detecteur_fumee",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z4-ARM-01-C",
@@ -235,7 +695,49 @@
       "criticite": 3,
       "action": null,
       "seuil_inspection": 50,
-      "seuil_urgence": 65
+      "seuil_urgence": 65,
+      "nominal": {
+        "courant_a": 250,
+        "tension_v": 230
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 140
+      },
+      "capteurs": [
+        {
+          "id": "Z4-ARM-01-C-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-ARM-01-C-02",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "tore",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-ARM-01-C-03",
+          "grandeur": "tension",
+          "unite": "V",
+          "type": "transformateur_tension",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z4-ARM-01-C-04",
+          "grandeur": "fumee",
+          "unite": "%/m",
+          "type": "detecteur_fumee",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z5-ETQ-01",
@@ -248,7 +750,59 @@
       "plage_haute": 45,
       "temps_montee_min": 25,
       "criticite": 1,
-      "action": null
+      "action": null,
+      "nominal": {
+        "courant_a": 6,
+        "tension_v": 400,
+        "vitesse_tr_min": 1480,
+        "vibration_mm_s": 1.4
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 140
+      },
+      "capteurs": [
+        {
+          "id": "Z5-ETQ-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-ETQ-01-02",
+          "grandeur": "temperature_palier",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-ETQ-01-03",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "pince_courant",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-ETQ-01-04",
+          "grandeur": "vitesse",
+          "unite": "tr/min",
+          "type": "codeur",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-ETQ-01-05",
+          "grandeur": "vibration_rms",
+          "unite": "mm/s",
+          "type": "accelerometre",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z5-PAS-01",
@@ -261,7 +815,57 @@
       "plage_haute": 67,
       "temps_montee_min": 50,
       "criticite": 2,
-      "action": null
+      "action": null,
+      "nominal": {
+        "pression_bar": 1.0,
+        "co_ppm": 2
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 160
+      },
+      "capteurs": [
+        {
+          "id": "Z5-PAS-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-PAS-01-02",
+          "grandeur": "temperature",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-PAS-01-03",
+          "grandeur": "pression",
+          "unite": "bar",
+          "type": "capteur_pression",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-PAS-01-04",
+          "grandeur": "co",
+          "unite": "ppm",
+          "type": "detecteur_co",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-PAS-01-05",
+          "grandeur": "fumee",
+          "unite": "%/m",
+          "type": "detecteur_fumee",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z5-CNV-01",
@@ -274,7 +878,59 @@
       "plage_haute": 45,
       "temps_montee_min": 25,
       "criticite": 1,
-      "action": null
+      "action": null,
+      "nominal": {
+        "courant_a": 8,
+        "tension_v": 400,
+        "vitesse_tr_min": 1480,
+        "vibration_mm_s": 1.4
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 140
+      },
+      "capteurs": [
+        {
+          "id": "Z5-CNV-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-CNV-01-02",
+          "grandeur": "temperature_palier",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-CNV-01-03",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "pince_courant",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-CNV-01-04",
+          "grandeur": "vitesse",
+          "unite": "tr/min",
+          "type": "codeur",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z5-CNV-01-05",
+          "grandeur": "vibration_rms",
+          "unite": "mm/s",
+          "type": "accelerometre",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z6-CUV-01",
@@ -288,7 +944,57 @@
       "temps_montee_min": 25,
       "criticite": 2,
       "action": null,
-      "remarque": "Aucune valeur dans le document : valeurs précédentes conservées."
+      "remarque": "Aucune valeur dans le document : valeurs précédentes conservées.",
+      "nominal": {
+        "pression_bar": 1.0,
+        "co_ppm": 2
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 170
+      },
+      "capteurs": [
+        {
+          "id": "Z6-CUV-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z6-CUV-01-02",
+          "grandeur": "temperature",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z6-CUV-01-03",
+          "grandeur": "pression",
+          "unite": "bar",
+          "type": "capteur_pression",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z6-CUV-01-04",
+          "grandeur": "co",
+          "unite": "ppm",
+          "type": "detecteur_co",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z6-CUV-01-05",
+          "grandeur": "fumee",
+          "unite": "%/m",
+          "type": "detecteur_fumee",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z6-RES-01",
@@ -304,7 +1010,40 @@
       "action": "Vérifier immédiatement le niveau de liquide dans la cuve et couper la chauffe si la cuve est vide.",
       "seuil_inspection": 165,
       "seuil_urgence": 180,
-      "remarque": "Seuils à 10 et 20 % au-dessus de la valeur nominale, comme l'indique le document."
+      "remarque": "Seuils à 10 et 20 % au-dessus de la valeur nominale, comme l'indique le document.",
+      "nominal": {
+        "courant_a": 40
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 300
+      },
+      "capteurs": [
+        {
+          "id": "Z6-RES-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z6-RES-01-02",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "pince_courant",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z6-RES-01-03",
+          "grandeur": "fumee",
+          "unite": "%/m",
+          "type": "detecteur_fumee",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z6-PCI-01",
@@ -319,7 +1058,67 @@
       "criticite": 2,
       "action": null,
       "seuil_inspection": 100,
-      "seuil_urgence": 115
+      "seuil_urgence": 115,
+      "nominal": {
+        "courant_a": 12,
+        "vibration_mm_s": 1.8,
+        "pression_bar": 3.0,
+        "gaz_lie": 0.0
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 170
+      },
+      "capteurs": [
+        {
+          "id": "Z6-PCI-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z6-PCI-01-02",
+          "grandeur": "temperature_palier",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z6-PCI-01-03",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "pince_courant",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z6-PCI-01-04",
+          "grandeur": "vibration_rms",
+          "unite": "mm/s",
+          "type": "accelerometre",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z6-PCI-01-05",
+          "grandeur": "pression",
+          "unite": "bar",
+          "type": "capteur_pression",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z6-PCI-01-06",
+          "grandeur": "gaz",
+          "unite": "%LIE",
+          "type": "detecteur_gaz",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     },
     {
       "id": "Z7-CMP-01",
@@ -334,7 +1133,67 @@
       "criticite": 2,
       "action": null,
       "seuil_inspection": 95,
-      "seuil_urgence": 110
+      "seuil_urgence": 110,
+      "nominal": {
+        "courant_a": 55,
+        "vibration_mm_s": 1.8,
+        "pression_bar": 8.0,
+        "gaz_lie": 0.0
+      },
+      "critere_feu": {
+        "grandeur": "temperature_point_chaud_max",
+        "seuil": 180
+      },
+      "capteurs": [
+        {
+          "id": "Z7-CMP-01-01",
+          "grandeur": "temperature_thermique",
+          "unite": "°C",
+          "type": "camera_thermique",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z7-CMP-01-02",
+          "grandeur": "temperature_palier",
+          "unite": "°C",
+          "type": "pt100",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z7-CMP-01-03",
+          "grandeur": "courant",
+          "unite": "A",
+          "type": "pince_courant",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z7-CMP-01-04",
+          "grandeur": "vibration_rms",
+          "unite": "mm/s",
+          "type": "accelerometre",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z7-CMP-01-05",
+          "grandeur": "pression",
+          "unite": "bar",
+          "type": "capteur_pression",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        },
+        {
+          "id": "Z7-CMP-01-06",
+          "grandeur": "gaz",
+          "unite": "%LIE",
+          "type": "detecteur_gaz",
+          "protocole": "mqtt",
+          "frequence_hz": 0.1
+        }
+      ]
     }
   ],
   "pannes_exemple": [
@@ -878,5 +1737,7 @@
       "duree_h": 0.3,
       "intensite": 35.1
     }
-  ]
+  ],
+  "physique": "plage",
+  "physique_remarque": "Instrumentation multigrandeurs simulée (30/12/2026) : capteurs, grandeurs nominales et critères d'inflammation illustratifs, à confirmer avec SFPP."
 }

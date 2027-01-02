@@ -20,7 +20,7 @@ FICHIERS = ["test_site.py", "test_detection.py", "test_explication.py", "test_co
             "test_assistant.py",
             "test_sfpp_jumeau.py", "test_sfpp_acquisition.py",
             "test_sfpp_pretraitement.py", "test_sfpp_moteur.py",
-            "test_sfpp_service.py", "test_scenarios_blender.py", "test_service_ia.py"]
+            "test_sfpp_service.py", "test_multigrandeurs.py", "test_generations.py", "test_scenarios_blender.py", "test_service_ia.py"]
 
 
 def principal():

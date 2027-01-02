@@ -255,6 +255,27 @@ cd ~/AppSuivi && git pull && cd sasi-ia && ./outils/deployer.sh
 Les données vivent dans des volumes : elles survivent à la reconstruction des
 images. Le script ne touche jamais à la base.
 
+### Avec les modèles et le moteur prédictif (depuis le 02/01/2027)
+
+Les modèles s'entraînent sur le poste, jamais sur le serveur partagé, et les
+poids SFPP ne passent pas par Git. Sur le poste :
+
+```bash
+./outils/envoyer_modeles.bash          # archive déposée dans ~/sasi-modeles.tgz du serveur
+```
+
+Puis sur le serveur, dans tmux :
+
+```bash
+cd ~/AppSuivi && git pull --ff-only && bash sasi-ia/outils/mettre_en_ligne.sh
+```
+
+Le script sauvegarde le volume des modèles avant de le remplacer, relance l'IA,
+reverse le référentiel (capteurs multigrandeurs) et démarre le moteur prédictif
+s'il reste au moins 1 200 Mio de mémoire. La double authentification y est
+suspendue (`SASI_DOUBLE_AUTH=0`) pendant la phase d'essai ; pour la rétablir :
+`DOUBLE_AUTH=1 bash sasi-ia/outils/mettre_en_ligne.sh`.
+
 ## Si quelque chose ne va pas
 
 | Symptôme | Cause probable | Vérification |

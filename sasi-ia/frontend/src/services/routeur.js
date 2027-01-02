@@ -12,7 +12,7 @@ export const ROUTES = {
   equipement: { titre: 'Fiche équipement', parent: 'equipements' },
   risque: { titre: 'Risque incendie', parent: null },
   images: { titre: 'Images thermiques', parent: null },
-  mesures: { titre: 'Mesures du pilote', parent: null },
+  mesures: { titre: 'Mesures multigrandeurs', parent: null },
   sante: { titre: 'Santé du système', parent: null },
   perimetre: { titre: 'Périmètre de surveillance', parent: 'sante' },
   interventions: { titre: 'Bons d’intervention', parent: null },

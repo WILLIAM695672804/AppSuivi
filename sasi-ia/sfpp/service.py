@@ -1,6 +1,6 @@
 """Service SFPP central : grandeurs → moteur prédictif → risque, niveaux, alertes.
 
-    SASI_SITE=sfpp_pilote ./venv/bin/python -m sfpp.service
+    SASI_SITE=brasserie ./venv/bin/python -m sfpp.service
 
 Reçoit les messages de grandeurs des passerelles (sasi/<site>/<équipement>/grandeurs),
 les agrège à la minute, interroge le moteur prédictif à chaque minute close, et :
@@ -120,6 +120,16 @@ class ServiceSFPP:
         self.dernieres = {}
         self.vus = OrderedDict()
         self.compteurs = {"messages": 0, "doublons": 0, "predictions": 0, "rejetes": 0}
+
+    def reinitialiser(self):
+        """Remise à zéro des essais : historique et niveaux effacés, modèle conservé."""
+        self.minute_en_cours.clear()
+        self.historique.clear()
+        self.niveaux = {e: "normal" for e in self.site.liste()}
+        self.calme.clear()
+        self.derives = {e: SurveillanceDerive() for e in self.site.liste()}
+        self.dernieres.clear()
+        self.vus.clear()
 
     # ------------------------------------------------------------ réception
     def recevoir(self, charge):
@@ -318,7 +328,7 @@ def principal():
     from ia.site import Site
     from sfpp.moteur import MoteurPredictif
 
-    site = Site.charger(os.environ.get("SASI_SITE", "sfpp_pilote"))
+    site = Site.charger(os.environ.get("SASI_SITE", "brasserie"))
     moteur = MoteurPredictif.charger(site)
     if moteur is None:
         raise SystemExit("Aucun modèle SFPP en service : lancer d'abord "
@@ -330,14 +340,36 @@ def principal():
     client = messagerie.client("sasi-sfpp")
     service = ServiceSFPP(site, moteur, depot=depot, archiver=True,
                           publier=lambda sujet, message: client.publish(sujet, message, qos=1))
+    # Capteurs virtuels : sur un site simulé « par plage » (brasserie), les
+    # grandeurs sont déduites des trames thermiques, du contexte et des pannes.
+    virtuels = None
+    defaut = "1" if site.donnees.get("physique") == "plage" else "0"
+    if os.environ.get("SASI_CAPTEURS_VIRTUELS", defaut) == "1":
+        from sfpp.capteurs_virtuels import CapteursVirtuels
+        virtuels = CapteursVirtuels(site)
+    sujets_virtuels = [f"sasi/{site.identifiant}/{s}" for s in
+                       ("+/mesures", "contexte", "jumeau/pannes", "interne/reinitialiser")]
 
     def a_la_connexion(client, donnees, drapeaux, code, proprietes=None):
         client.subscribe(SUJET_GRANDEURS.format(site=site.identifiant), qos=1)
+        client.subscribe(f"sasi/{site.identifiant}/interne/reinitialiser", qos=1)
+        if virtuels is not None:
+            for sujet in sujets_virtuels:
+                client.subscribe(sujet, qos=1)
         print(f"Service SFPP prêt — site {site.identifiant}, modèle {moteur.version}, "
-              f"{len(moteur.modeles)} équipement(s)", flush=True)
+              f"{len(moteur.modeles)} équipement(s)"
+              + (", capteurs virtuels actifs" if virtuels is not None else ""), flush=True)
 
     def a_la_reception(client, donnees, message):
-        service.recevoir(message.payload)
+        if message.topic.endswith("/grandeurs"):
+            service.recevoir(message.payload)
+            return
+        if message.topic.endswith("/interne/reinitialiser"):
+            service.reinitialiser()
+            print("Remise à zéro des essais : état du moteur prédictif effacé", flush=True)
+        if virtuels is not None:
+            for sujet, contenu in virtuels.recevoir(message.topic, message.payload):
+                client.publish(sujet, json.dumps(contenu, ensure_ascii=False), qos=1)
 
     client.on_connect = a_la_connexion
     client.on_message = a_la_reception

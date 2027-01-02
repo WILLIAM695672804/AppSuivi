@@ -1,0 +1,129 @@
+[
+  {
+    "version": "v1",
+    "le": "2026-12-30T15:34:08.601394+00:00",
+    "en_service": true,
+    "rapport": {
+      "parametres": {
+        "site": "brasserie",
+        "campagnes": 10,
+        "jours": 30,
+        "graine": 100,
+        "en_service": true
+      },
+      "resume": {
+        "Z1-ELV-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.0,
+          "pr_auc_p15": 0.3250371467729107
+        },
+        "Z1-VIS-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.0,
+          "pr_auc_p15": 0.3142929590116229
+        },
+        "Z1-MOU-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.23333333333333334,
+          "pr_auc_p15": 0.35854170085968423
+        },
+        "Z2-CHE-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.5833333333333334,
+          "pr_auc_p15": 0.476129152461224
+        },
+        "Z3-GFG-01": {
+          "sensibilite_evenements": 0.5714285714285714,
+          "faux_positifs_par_semaine": 0.0,
+          "pr_auc_p15": 0.4637610341079552
+        },
+        "Z3-PTR-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.0,
+          "pr_auc_p15": 0.3693666253995367
+        },
+        "Z4-CHV-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.9333333333333333,
+          "pr_auc_p15": 0.4526742459455365
+        },
+        "Z4-ARM-01-A": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.11666666666666667,
+          "pr_auc_p15": 0.31861704951659026
+        },
+        "Z4-ARM-01-B": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.23333333333333334,
+          "pr_auc_p15": 0.267645085913843
+        },
+        "Z4-ARM-01-C": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.0,
+          "pr_auc_p15": 0.35392385902572576
+        },
+        "Z5-ETQ-01": {
+          "sensibilite_evenements": 0.8333333333333334,
+          "faux_positifs_par_semaine": 0.11666666666666667,
+          "pr_auc_p15": 0.38391330588945605
+        },
+        "Z5-PAS-01": {
+          "sensibilite_evenements": 0.4,
+          "faux_positifs_par_semaine": 0.23333333333333334,
+          "pr_auc_p15": 0.30532993251800844
+        },
+        "Z5-CNV-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.23333333333333334,
+          "pr_auc_p15": 0.3820363459732705
+        },
+        "Z6-CUV-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 1.5166666666666666,
+          "pr_auc_p15": 0.30305791426878603
+        },
+        "Z6-RES-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.0,
+          "pr_auc_p15": 0.2960521199349375
+        },
+        "Z6-PCI-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.8166666666666667,
+          "pr_auc_p15": 0.7146998151119873
+        },
+        "Z7-CMP-01": {
+          "sensibilite_evenements": 1.0,
+          "faux_positifs_par_semaine": 0.0,
+          "pr_auc_p15": 0.3593265416254754
+        }
+      }
+    }
+  },
+  {
+    "version": "v2",
+    "le": "2026-12-30T18:30:18.008060+00:00",
+    "en_service": false,
+    "rapport": {
+      "parametres": {
+        "generation": 1,
+        "graine": 718008684,
+        "entrainement": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C11",
+          "C12"
+        ],
+        "validation": [
+          "C07",
+          "C08",
+          "C13"
+        ]
+      }
+    }
+  }
+]

@@ -180,6 +180,69 @@ l'administrateur avant de mettre la nouvelle version en ligne, ou réglez
 `CONSULTATION_LIBRE=1` pour garder la lecture libre (les actions exigent
 toujours un compte).
 
+## Une seule usine : la brasserie multigrandeurs (30/12/2026)
+
+La brasserie (`sites/brasserie.json`, `"physique": "plage"`) est l'usine unique
+de SASI, identique en ligne, sur le poste, dans Blender et dans le banc d'essai.
+Ses 17 équipements déclarent leurs capteurs (84 au total : caméra, PT100,
+courant, tension, vibrations, pression, CO, gaz, fumée), leurs grandeurs
+nominales et leur critère d'inflammation, valeurs illustratives à confirmer
+avec SFPP.
+
+- **Une seule physique** (`sfpp/physique_plage.py`) : la température attendue
+  suit la règle du simulateur thermique ; les défauts des cinq familles
+  ajoutent leur chaleur et leurs signatures (vibrations, courant, CO, gaz…).
+- **Entraînement** : les deux moteurs apprennent sur la brasserie, l'IA de
+  température sur les lots A, B, C du simulateur, le moteur prédictif sur les
+  campagnes du jumeau SFPP :
+
+      ./venv/bin/python lancer_sfpp.py --site brasserie --en-service   # ~50 min
+
+- **En service** : les capteurs virtuels (`sfpp/capteurs_virtuels.py`), dans le
+  service SFPP, déduisent les grandeurs des trames thermiques, du contexte et
+  du journal des pannes que publient le jumeau en direct, le banc d'essai et
+  Blender. `./sasi.bash` lance le service dès qu'un modèle existe. Sur un site
+  réel instrumenté : `SASI_CAPTEURS_VIRTUELS=0`.
+
+Le site pilote SFPP (`sites/sfpp_pilote.json`, 3 équipements) n'est plus
+exploité ; il reste le jeu de test du moteur.
+
+## Entraîner par générations (méthode validée le 30/12/2026)
+
+Les deux IA s'entraînent désormais par générations successives
+(rapport « SASI - L'entraînement des IA ») :
+
+    ./venv/bin/python outils/generations.py figer       # une fois : génération 0
+    ./venv/bin/python outils/generations.py nouvelle    # génération suivante + verdict
+    ./venv/bin/python outils/generations.py etat
+    ./venv/bin/python outils/generations.py rejuger 1   # verdict refait depuis le cache
+    ./venv/bin/python outils/generations.py completer   # détail par équipement des anciens résultats
+    ./venv/bin/python outils/generations.py promouvoir 1
+
+- **Génération 0** : l'entraînement du 30/12/2026 (IA de température v22,
+  moteur prédictif v1), figé. Les lots A, B, C passent en lecture seule ;
+  leurs empreintes SHA-256, les graines des 10 campagnes du jumeau et les
+  résultats des champions sont inscrits dans `modeles/sim01_generations.json`.
+- **Génération suivante** : des graines neuves (inscrites au registre), un
+  lot sain et 4 campagnes ajoutés aux données précédentes (**cumulatif**), un
+  challenger entraîné **sans mise en service**.
+- **Jugement** : sur tous les examens figés (lots B, C, campagnes C09-C10 et
+  examens des générations passées) et sur un **examen neuf à usage unique**
+  (lot `E<n>` à pannes tirées au hasard, campagne d'examen neuve), qui rejoint
+  ensuite les examens figés. Chaque décision est comparée : panne détectée ou
+  manquée, délai, niveau, cause.
+- **Verdict** : refusé si une panne de plus est manquée, si le délai médian
+  s'allonge de plus de 2 min, ou si les fausses alertes augmentent
+  significativement (test du signe, p < 5 %) sur un examen ; promouvable seulement avec un gain
+  démontré sur l'examen neuf (test du signe, p < 5 %). Rapport :
+  `resultats/evolution_sim01_g<n>_<moteur>.md`.
+- **Mise en service** : manuelle (`promouvoir`) ; `--forcer --motif "…"`
+  passe outre un verdict défavorable, motif inscrit au registre.
+- Une campagne n'est pas archivée (plusieurs Go) : elle est régénérée par sa
+  graine, et son empreinte vérifiée. Si le jumeau a changé, l'examen est
+  déclaré non reproductible au lieu d'être faussé.
+- Durée sur le poste : ~15 min (température), 1 h 30 environ (moteur).
+
 ## SFPP : plateforme prédictive multigrandeurs (alignement sur le document SFPP)
 
 Le paquet `sfpp/` aligne SASI sur le document « Architecture technique de SFPP ».
