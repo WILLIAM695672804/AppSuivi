@@ -3,9 +3,12 @@
 # PyTorch en version processeur seul (environ 200 Mo au lieu de 2 Go avec CUDA) :
 #     pip install torch --index-url https://download.pytorch.org/whl/cpu
 #     pip install -r requirements-sfpp.txt
-torch>=2.4                # autoencodeur et LSTM (modules A et C)
-river>=0.21               # Adaptive Random Forest, Hoeffding Adaptive Tree, ADWIN (module B, dérive)
-scikit-learn>=1.5         # Isolation Forest, calibration de la fusion
+# Versions EXACTES : les modèles sont sérialisés (pickle) sur le poste et relus
+# dans le conteneur. Une autre version refuse l'état (« unsupported tree state
+# version »). Mettre à jour le poste et ce fichier ensemble, puis réentraîner.
+torch==2.15.0             # autoencodeur et LSTM (modules A et C)
+river==0.27.0             # Adaptive Random Forest, Hoeffding Adaptive Tree, ADWIN (module B, dérive)
+scikit-learn==1.9.1       # Isolation Forest, calibration de la fusion
 xgboost>=2.0              # modèle de référence du tableau comparatif
 scipy>=1.11               # import Simulink (.mat), optimisation de la fusion monotone
 pymodbus>=3.6             # Modbus TCP/RTU, modules ADAM
